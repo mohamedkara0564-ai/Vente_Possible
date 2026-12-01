@@ -473,6 +473,8 @@ form.addEventListener('submit', async (e) => {
 
   setLoading(true);
   resultSection.classList.add('hidden');
+  currentAnalysisData = null;
+  if (typeof setPdfStatus === 'function') setPdfStatus('');
 
   try {
     const res = await fetch('/api/analyze', {
@@ -599,4 +601,62 @@ function hideError() {
   errorBox.classList.add('hidden');
 }
 
+// ============================================================
+// TÉLÉCHARGEMENT DU RAPPORT PDF
+// ============================================================
+const pdfBtn     = document.getElementById('pdfBtn');
+const pdfBtnText = document.getElementById('pdfBtnText');
+const pdfStatus  = document.getElementById('pdfStatus');
+
+function setPdfStatus(message, type = '') {
+  pdfStatus.textContent = message;
+  pdfStatus.className = `pdf-status ${type}`.trim();
+}
+
+pdfBtn.addEventListener('click', async () => {
+  if (!currentAnalysisData) return;
+
+  pdfBtn.disabled = true;
+  pdfBtnText.textContent = languageManager.t('pdf_preparing');
+  setPdfStatus(languageManager.t('pdf_generating'));
+
+  try {
+    const res = await fetch('/api/download-pdf', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      // On envoie la langue courante pour que le PDF soit dans la même langue que l'écran
+      body: JSON.stringify({ ...currentAnalysisData, language: languageManager.currentLanguage })
+    });
+
+    if (!res.ok) {
+      let detail = languageManager.t('error_pdf_generation');
+      try { detail = (await res.json()).detail || detail; } catch {}
+      throw new Error(detail);
+    }
+
+    const blob = await res.blob();
+    if (!blob.size) throw new Error(languageManager.t('error_pdf_empty'));
+    if (!(res.headers.get('Content-Type') || '').includes('application/pdf')) {
+      throw new Error(languageManager.t('error_pdf_invalid'));
+    }
+
+    // Déclenche le téléchargement du fichier reçu
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    const countryName = (currentAnalysisData.country?.name || 'rapport').replace(/[^\w-]+/g, '_');
+    link.href = url;
+    link.download = `analyse_${countryName}.pdf`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+    setPdfStatus(languageManager.t('pdf_success'), 'success');
+  } catch (err) {
+    setPdfStatus(`${languageManager.t('pdf_failed')}${err.message}`, 'error');
+  } finally {
+    pdfBtn.disabled = false;
+    pdfBtnText.textContent = languageManager.t('pdf_download_btn');
+  }
+});
 

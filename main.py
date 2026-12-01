@@ -15,6 +15,7 @@ from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 import httpx
 from ai_service import analyze_sales_type
+from pdf_service import generate_sales_pdf
 
 # Creation de l'application FastAPI avec metadonnees
 app = FastAPI(title="Sales Type Advisor", version="1.0.0")
@@ -343,21 +344,28 @@ async def analyze_sales(request: SalesRequest):
 async def download_pdf(request: Request):
     try:
         data = await request.json()
-        pdf_content = generate_sales_pdf(data)
-        country_name = data.get("country", {}).get("name", "rapport")
-        safe_name = "".join(c if c.isalnum() or c in "-_" else "_" for c in country_name)
-        return Response(
-            content=pdf_content,
-            media_type="application/pdf",
-            headers={
-                "Content-Disposition": f"attachment; filename=analyse_{safe_name}.pdf"
-            }
-        )
-    except Exception as e:
-        import traceback
-        err_detail = traceback.format_exc()
-        logger.error("Echec de generation du PDF:\n%s", err_detail)
-        raise HTTPException(status_code=500, detail=f"Erreur PDF : {str(e)}")
+    except Exception:
+        raise HTTPException(status_code=400, detail="Corps de requete JSON invalide.")
+
+    if not isinstance(data, dict) or not isinstance(data.get("analysis"), dict):
+        raise HTTPException(status_code=400, detail="Donnees d'analyse manquantes.")
+
+    language = data.get("language") if data.get("language") in ("fr", "en") else "fr"
+
+    try:
+        # Generation dans un thread pour ne pas bloquer la boucle asyncio
+        pdf_content = await asyncio.to_thread(generate_sales_pdf, data, language)
+    except Exception:
+        logger.exception("Echec de generation du PDF")
+        raise HTTPException(status_code=500, detail="Impossible de generer le PDF.")
+
+    country_name = str((data.get("country") or {}).get("name", "rapport"))
+    safe_name = "".join(c if (c.isascii() and c.isalnum()) or c in "-_" else "_" for c in country_name) or "rapport"
+    return Response(
+        content=pdf_content,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="analyse_{safe_name}.pdf"'},
+    )
 
 
 # Point d'entree pour lancer le serveur directement avec python main.py
