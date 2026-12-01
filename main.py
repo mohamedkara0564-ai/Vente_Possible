@@ -1,7 +1,7 @@
 ﻿# ============================================================
-# main.py â€” Point d'entrÃ©e du microservice Sales Advisor
+# main.py - Point d'entree du microservice Sales Advisor
 # Framework : FastAPI
-# RÃ´le : Exposer les routes REST, rÃ©cupÃ©rer les donnÃ©es pays
+# Role : Exposer les routes REST, recuperer les donnees pays
 #         via CountriesNow + World Bank API, puis appeler le service IA
 # ============================================================
 
@@ -16,14 +16,14 @@ from pydantic import BaseModel, ConfigDict, Field
 import httpx
 from ai_service import analyze_sales_type
 
-# CrÃ©ation de l'application FastAPI avec mÃ©tadonnÃ©es
+# Creation de l'application FastAPI avec metadonnees
 app = FastAPI(title="Sales Type Advisor", version="1.0.0")
 logger = logging.getLogger(__name__)
 
 # Montage du dossier "static" pour servir les fichiers HTML, CSS, JS
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
-# URLs des APIs utilisÃ©es
+# URLs des APIs utilisees
 COUNTRIESNOW_URL = "https://countriesnow.space/api/v0.1"
 WORLDBANK_URL    = "https://api.worldbank.org/v2"
 CACHE_TTL_SECONDS = 60 * 60
@@ -39,13 +39,13 @@ async def fetch_json_cached(
     params: dict | None = None,
     timeout: float = 8.0,
 ) -> dict | list:
-    """RÃ©cupÃ¨re une rÃ©ponse JSON et la garde en mÃ©moire pendant une heure."""
+    """Recupere une reponse JSON et la garde en memoire pendant une heure."""
     cached = _country_data_cache.get(cache_key)
     if cached and time.monotonic() - cached[0] < CACHE_TTL_SECONDS:
         return cached[1]
 
     async with _country_data_cache_lock:
-        # Une autre requÃªte a peut-Ãªtre rempli le cache pendant l'attente.
+        # Une autre requete a peut-etre rempli le cache pendant l'attente.
         cached = _country_data_cache.get(cache_key)
         if cached and time.monotonic() - cached[0] < CACHE_TTL_SECONDS:
             return cached[1]
@@ -57,28 +57,32 @@ async def fetch_json_cached(
         return data
 
 
-# ModÃ¨le de donnÃ©es attendu dans le corps de la requÃªte POST /api/analyze
+# ---------------------------------------------------------------
+# Modele de donnees attendu dans le corps de la requete POST /api/analyze
+# ---------------------------------------------------------------
 class SalesRequest(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
     user_prompt: str = Field(default="", max_length=1000)
     country_name: str = Field(min_length=1, max_length=100)
+    country_iso2: str | None = Field(default=None, min_length=2, max_length=2)
     sale_type: str = Field(min_length=1, max_length=200)
+    language: str = Field(default="fr", pattern="^(fr|en)$")
 
 
 # ---------------------------------------------------------------
-# Fonction utilitaire : rÃ©cupÃ©rer les donnÃ©es d'un pays
+# Fonction utilitaire : recuperer les donnees d'un pays
 # Combine CountriesNow (drapeau, capitale, devise) et
-# World Bank (rÃ©gion, niveau de revenu, population)
+# World Bank (region, niveau de revenu, population)
 # ---------------------------------------------------------------
 async def fetch_country_info(country_id: str) -> dict:
     """
-    RÃ©cupÃ¨re les informations d'un pays depuis CountriesNow et World Bank.
+    Recupere les informations d'un pays depuis CountriesNow et World Bank.
     Supporte le nom du pays ou le code ISO2.
     """
     async with httpx.AsyncClient(follow_redirects=True) as client:
 
-        # --- Ã‰tape 1 : CountriesNow â€” infos de base ---
+        # --- Etape 1 : CountriesNow - infos de base ---
         cn_data_raw = await fetch_json_cached(
             client,
             "countriesnow_info_detail",
@@ -108,11 +112,11 @@ async def fetch_country_info(country_id: str) -> dict:
         official_name = cn_country["name"]
         iso2 = cn_country.get("iso2", "")
 
-        # --- Ã‰tape 2 : World Bank â€” donnÃ©es macro-Ã©conomiques ---
+        # --- Etape 2 : World Bank - donnees macro-economiques ---
         # On utilise le code ISO2 pour la Banque Mondiale (plus fiable)
         wb_id = iso2 if iso2 else official_name
 
-        # DonnÃ©es de base pays
+        # Donnees de base pays
         wb_countries_raw = await fetch_json_cached(
             client,
             "worldbank_countries",
@@ -128,13 +132,13 @@ async def fetch_country_info(country_id: str) -> dict:
             {}
         )
 
-        # Indicateurs : PIB par habitant et PÃ©nÃ©tration Internet
+        # Indicateurs : PIB par habitant et Penetration Internet
         gdp_pc = "N/A"
         internet_users = "N/A"
 
         if iso2:
             try:
-                # PIB par habitant (dernier point de donnÃ©es)
+                # PIB par habitant (dernier point de donnees)
                 gdp_raw = await fetch_json_cached(
                     client,
                     f"wb_gdp_{iso2}",
@@ -148,7 +152,7 @@ async def fetch_country_info(country_id: str) -> dict:
                             gdp_pc = val["value"]
                             break
 
-                # PÃ©nÃ©tration Internet
+                # Penetration Internet
                 net_raw = await fetch_json_cached(
                     client,
                     f"wb_net_{iso2}",
@@ -164,7 +168,7 @@ async def fetch_country_info(country_id: str) -> dict:
             except Exception:
                 pass
 
-        # --- Ã‰tape 3 : Population ---
+        # --- Etape 3 : Population ---
         population = 0
         try:
             pop_raw = await fetch_json_cached(
@@ -212,7 +216,7 @@ async def fetch_country_info(country_id: str) -> dict:
 
 
 # ---------------------------------------------------------------
-# Route GET / â€” Sert la page principale de l'interface utilisateur
+# Route GET / - Sert la page principale de l'interface utilisateur
 # ---------------------------------------------------------------
 @app.get("/")
 async def root():
@@ -220,9 +224,9 @@ async def root():
 
 
 # ---------------------------------------------------------------
-# Route GET /api/countries/search â€” AutocomplÃ©tion des pays
-# AppelÃ©e en temps rÃ©el pendant la saisie (dÃ¨s 2 caractÃ¨res)
-# Interroge CountriesNow et retourne jusqu'Ã  10 suggestions
+# Route GET /api/countries/search - Autocompletion des pays
+# Appelee en temps reel pendant la saisie (des 2 caracteres)
+# Interroge CountriesNow et retourne jusqu'a 10 suggestions
 # ---------------------------------------------------------------
 @app.get("/api/countries/search")
 async def search_countries(q: str):
@@ -241,14 +245,14 @@ async def search_countries(q: str):
             )
             countries = payload.get("data", [])
 
-            # Filtrer les pays dont le nom contient la saisie (insensible Ã  la casse)
+            # Filtrer les pays dont le nom contient la saisie (insensible a la casse)
             query = q.lower()
             matches = [
                 c for c in countries
                 if query in c.get("name", "").lower()
             ]
 
-            # Formater et retourner les 10 premiers rÃ©sultats
+            # Formater et retourner les 10 premiers resultats
             return [
                 {
                     "name":     m["name"],
@@ -264,19 +268,10 @@ async def search_countries(q: str):
 
 
 # ---------------------------------------------------------------
-# Route POST /api/analyze â€” Analyse principale
-# ReÃ§oit le pays et le type de vente, rÃ©cupÃ¨re les donnÃ©es du pays,
-# appelle l'IA et retourne l'analyse complÃ¨te
+# Route POST /api/analyze - Analyse principale
+# Reçoit le pays et le type de vente, recupere les donnees du pays,
+# appelle l'IA et retourne l'analyse complete
 # ---------------------------------------------------------------
-class SalesRequest(BaseModel):
-    model_config = ConfigDict(str_strip_whitespace=True)
-
-    user_prompt: str = Field(default="", max_length=1000)
-    country_name: str = Field(min_length=1, max_length=100)
-    country_iso2: str | None = Field(default=None, min_length=2, max_length=2)
-    sale_type: str = Field(min_length=1, max_length=200)
-
-
 @app.post("/api/analyze")
 async def analyze_sales(request: SalesRequest):
 
@@ -286,36 +281,37 @@ async def analyze_sales(request: SalesRequest):
     if not request.sale_type.strip():
         raise HTTPException(status_code=400, detail="Le type de vente est requis.")
 
-    # --- Ã‰tape 1 : RÃ©cupÃ©rer les informations dÃ©taillÃ©es du pays ---
+    # --- Etape 1 : Recuperer les informations detaillees du pays ---
     try:
-        # On essaie d'utiliser l'ISO2 si fourni pour plus de prÃ©cision
+        # On essaie d'utiliser l'ISO2 si fourni pour plus de precision
         lookup_name = request.country_iso2 if request.country_iso2 else request.country_name
         country_info = await fetch_country_info(lookup_name)
     except HTTPException:
         raise
     except Exception:
-        logger.exception("Ã‰chec de rÃ©cupÃ©ration des donnÃ©es pays")
+        logger.exception("Echec de recuperation des donnees pays")
         raise HTTPException(
             status_code=503,
-            detail="Le service de donnÃ©es pays est temporairement indisponible."
+            detail="Le service de donnees pays est temporairement indisponible."
         )
 
-    # --- Ã‰tape 2 : Appeler le service IA pour l'analyse ---
+    # --- Etape 2 : Appeler le service IA pour l'analyse ---
     try:
         ai_result = await analyze_sales_type(
             user_prompt=request.user_prompt,
             country_name=country_info["name"]["common"],
             country_info=country_info,
-            sale_type=request.sale_type
+            sale_type=request.sale_type,
+            language=request.language
         )
     except Exception:
-        logger.exception("Ã‰chec du service d'analyse IA")
+        logger.exception("Echec du service d'analyse IA")
         raise HTTPException(
             status_code=503,
             detail="Le service d'analyse est temporairement indisponible."
         )
 
-    # --- Ã‰tape 3 : Construire et retourner la rÃ©ponse finale ---
+    # --- Etape 3 : Construire et retourner la reponse finale ---
     return {
         "country": {
             "name":       country_info["name"]["common"],
@@ -340,8 +336,8 @@ async def analyze_sales(request: SalesRequest):
 
 
 # ---------------------------------------------------------------
-# Route POST /api/download-pdf â€” GÃ©nÃ©ration de PDF
-# ReÃ§oit les donnÃ©es d'analyse et retourne le fichier PDF
+# Route POST /api/download-pdf - Generation de PDF
+# Reçoit les donnees d'analyse et retourne le fichier PDF
 # ---------------------------------------------------------------
 @app.post("/api/download-pdf")
 async def download_pdf(request: Request):
@@ -360,14 +356,12 @@ async def download_pdf(request: Request):
     except Exception as e:
         import traceback
         err_detail = traceback.format_exc()
-        logger.error("Ã‰chec de gÃ©nÃ©ration du PDF:\n%s", err_detail)
+        logger.error("Echec de generation du PDF:\n%s", err_detail)
         raise HTTPException(status_code=500, detail=f"Erreur PDF : {str(e)}")
 
 
-# Point d'entrÃ©e pour lancer le serveur directement avec python main.py
+# Point d'entree pour lancer le serveur directement avec python main.py
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run("main:app", host="127.0.0.1", port=8000, reload=True)
-
-
 

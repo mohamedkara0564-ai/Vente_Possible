@@ -650,3 +650,474 @@ INFO:     127.0.0.1:55532 - "GET /api/countries/search?q=ja HTTP/1.1" 200 OK
 INFO:     127.0.0.1:55532 - "GET /api/countries/search?q=jap HTTP/1.1" 200 OK
 INFO:     127.0.0.1:64971 - "POST /api/analyze HTTP/1.1" 200 OK
 INFO:     127.0.0.1:65260 - "POST /api/analyze HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53774 - "GET / HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53774 - "GET /static/app.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59003 - "GET /api/countries/search?q=ja HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56507 - "POST /api/analyze HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63653 - "GET / HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56807 - "GET /api/countries/search?q=fr HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65324 - "POST /api/analyze HTTP/1.1" 200 OK
+Échec du service d'analyse IA
+Traceback (most recent call last):
+  File "C:\Users\simplon\AppData\Local\Programs\Python\Python313\Lib\asyncio\tasks.py", line 507, in wait_for
+    return await fut
+           ^^^^^^^^^
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\google\genai\models.py", line 6519, in generate_content
+    response = await self._generate_content(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        model=model, contents=contents, config=config
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\google\genai\models.py", line 5521, in _generate_content
+    response_dict = await self._api_client.async_request(
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        'post', path, request_dict, http_options
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\google\genai\_api_client.py", line 785, in async_request
+    result = await self._async_request(http_request=http_request, stream=False)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\google\genai\_api_client.py", line 722, in _async_request
+    response = await self._async_httpx_client.request(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<5 lines>...
+    )
+    ^
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\httpx\_client.py", line 1540, in request
+    return await self.send(request, auth=auth, follow_redirects=follow_redirects)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\httpx\_client.py", line 1629, in send
+    response = await self._send_handling_auth(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<4 lines>...
+    )
+    ^
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\httpx\_client.py", line 1657, in _send_handling_auth
+    response = await self._send_handling_redirects(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+    )
+    ^
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\httpx\_client.py", line 1694, in _send_handling_redirects
+    response = await self._send_single_request(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\httpx\_client.py", line 1730, in _send_single_request
+    response = await transport.handle_async_request(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\httpx\_transports\default.py", line 394, in handle_async_request
+    resp = await self._pool.handle_async_request(req)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\httpcore\_async\connection_pool.py", line 256, in handle_async_request
+    raise exc from None
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\httpcore\_async\connection_pool.py", line 236, in handle_async_request
+    response = await connection.handle_async_request(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        pool_request.request
+        ^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\httpcore\_async\connection.py", line 103, in handle_async_request
+    return await self._connection.handle_async_request(request)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\httpcore\_async\http11.py", line 136, in handle_async_request
+    raise exc
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\httpcore\_async\http11.py", line 106, in handle_async_request
+    ) = await self._receive_response_headers(**kwargs)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\httpcore\_async\http11.py", line 177, in _receive_response_headers
+    event = await self._receive_event(timeout=timeout)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\httpcore\_async\http11.py", line 217, in _receive_event
+    data = await self._network_stream.read(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        self.READ_NUM_BYTES, timeout=timeout
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\httpcore\_backends\anyio.py", line 35, in read
+    return await self._stream.receive(max_bytes=max_bytes)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\anyio\streams\tls.py", line 268, in receive
+    data = await self._call_sslobject_method(self._ssl_object.read, max_bytes)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\anyio\streams\tls.py", line 209, in _call_sslobject_method
+    data = await self.transport_stream.receive()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\anyio\_backends\_asyncio.py", line 1431, in receive
+    await self._protocol.read_event.wait()
+  File "C:\Users\simplon\AppData\Local\Programs\Python\Python313\Lib\asyncio\locks.py", line 213, in wait
+    await fut
+asyncio.exceptions.CancelledError
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "C:\Users\simplon\Desktop\sales-advisor\main.py", line 306, in analyze_sales
+        )
+    
+    ...<4 lines>...
+            detail="Le service d'analyse est temporairement indisponible."
+    
+  File "C:\Users\simplon\Desktop\sales-advisor\ai_service.py", line 134, in analyze_sales_type
+    # Si le quota d'un modele est epuise (erreur 429), on passe au suivant
+  File "C:\Users\simplon\Desktop\sales-advisor\ai_service.py", line 116, in analyze_sales_type
+    Question de l'utilisateur: {user_prompt}
+                           ^^^^^^^^^^^^^^^^^
+    ...<9 lines>...
+      "key_factors": ["<facteur 1>", "<facteur 2>", "<facteur 3>"],
+      ^^^^^^^^^^^
+  File "C:\Users\simplon\AppData\Local\Programs\Python\Python313\Lib\asyncio\tasks.py", line 506, in wait_for
+    async with timeouts.timeout(timeout):
+               ~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "C:\Users\simplon\AppData\Local\Programs\Python\Python313\Lib\asyncio\timeouts.py", line 117, in __aexit__
+    raise TimeoutError from exc_val
+TimeoutError
+INFO:     127.0.0.1:57499 - "GET / HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57509 - "GET /static/app.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55132 - "GET /static/style.css HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50859 - "GET / HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50859 - "GET /static/app.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65227 - "GET /api/countries/search?q=co HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65227 - "GET /api/countries/search?q=cot HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55178 - "GET / HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55178 - "GET /static/app.js HTTP/1.1" 304 Not Modified
+INFO:     127.0.0.1:57106 - "GET / HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57106 - "GET /static/app.js HTTP/1.1" 304 Not Modified
+INFO:     127.0.0.1:57106 - "GET / HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55171 - "GET / HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60645 - "GET / HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60645 - "GET /static/app.js HTTP/1.1" 304 Not Modified
+INFO:     127.0.0.1:60645 - "GET / HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60645 - "GET / HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60645 - "GET / HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62637 - "GET /api/countries/search?q=iv HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62637 - "GET /api/countries/search?q=ivo HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52578 - "GET / HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52578 - "GET /static/app.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52578 - "GET /api/countries/search?q=iv HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64300 - "GET /api/countries/search?q=co HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64300 - "GET /api/countries/search?q=cote HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64300 - "GET /api/countries/search?q=c%5Ete HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64300 - "GET /api/countries/search?q=c%C3%B4 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64300 - "GET /api/countries/search?q=c%C3%B4te HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59869 - "GET /api/countries/search?q=ivo HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49683 - "GET / HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49683 - "GET /static/app.js HTTP/1.1" 304 Not Modified
+INFO:     127.0.0.1:49683 - "GET /api/countries/search?q=iv HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51396 - "GET /api/countries/search?q=ivo HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51396 - "GET /api/countries/search?q=co HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51396 - "GET /api/countries/search?q=cote HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51396 - "GET /api/countries/search?q=cot HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62033 - "GET /api/countries/search?q=co HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61922 - "GET / HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61922 - "GET /static/style.css HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59511 - "GET /static/app.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61922 - "GET /favicon.ico HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:60866 - "GET / HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60866 - "GET /static/app.js HTTP/1.1" 304 Not Modified
+INFO:     127.0.0.1:51846 - "GET /api/countries/search?q=iv HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50962 - "GET / HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50962 - "GET /static/app.js HTTP/1.1" 304 Not Modified
+INFO:     127.0.0.1:50962 - "GET / HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57548 - "GET /api/countries/search?q=cote HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59390 - "GET /api/countries/search?q=co HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51970 - "GET /api/countries/search?q=iv HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62156 - "POST /api/analyze HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53737 - "GET /api/countries/search?q=iv HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60522 - "POST /api/analyze HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64242 - "GET /api/countries/search?q=iv HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64242 - "GET /api/countries/search?q=ivo HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50535 - "GET /api/countries/search?q=ivor HTTP/1.1" 200 OK
+Échec du service d'analyse IA
+Traceback (most recent call last):
+  File "C:\Users\simplon\Desktop\sales-advisor\main.py", line 306, in analyze_sales
+        )
+    
+    ...<4 lines>...
+            detail="Le service d'analyse est temporairement indisponible."
+    
+  File "C:\Users\simplon\Desktop\sales-advisor\ai_service.py", line 134, in analyze_sales_type
+    # Si le quota d'un modele est epuise (erreur 429), on passe au suivant
+  File "C:\Users\simplon\Desktop\sales-advisor\ai_service.py", line 116, in analyze_sales_type
+    Question de l'utilisateur: {user_prompt}
+                           ^^^^^^^^^^^^^^^^^
+    ...<9 lines>...
+      "key_factors": ["<facteur 1>", "<facteur 2>", "<facteur 3>"],
+      ^^^^^^^^^^^
+  File "C:\Users\simplon\AppData\Local\Programs\Python\Python313\Lib\asyncio\tasks.py", line 507, in wait_for
+    return await fut
+           ^^^^^^^^^
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\google\genai\models.py", line 6519, in generate_content
+    response = await self._generate_content(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        model=model, contents=contents, config=config
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\google\genai\models.py", line 5521, in _generate_content
+    response_dict = await self._api_client.async_request(
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        'post', path, request_dict, http_options
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\google\genai\_api_client.py", line 785, in async_request
+    result = await self._async_request(http_request=http_request, stream=False)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\google\genai\_api_client.py", line 729, in _async_request
+    await errors.APIError.raise_for_async_response(response)
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\google\genai\errors.py", line 131, in raise_for_async_response
+    raise ServerError(status_code, response_json, response)
+google.genai.errors.ServerError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}
+INFO:     127.0.0.1:64242 - "POST /api/analyze HTTP/1.1" 503 Service Unavailable
+Échec du service d'analyse IA
+Traceback (most recent call last):
+  File "C:\Users\simplon\Desktop\sales-advisor\main.py", line 306, in analyze_sales
+        )
+    
+    ...<4 lines>...
+            detail="Le service d'analyse est temporairement indisponible."
+    
+  File "C:\Users\simplon\Desktop\sales-advisor\ai_service.py", line 134, in analyze_sales_type
+    # Si le quota d'un modele est epuise (erreur 429), on passe au suivant
+  File "C:\Users\simplon\Desktop\sales-advisor\ai_service.py", line 116, in analyze_sales_type
+    Question de l'utilisateur: {user_prompt}
+                           ^^^^^^^^^^^^^^^^^
+    ...<9 lines>...
+      "key_factors": ["<facteur 1>", "<facteur 2>", "<facteur 3>"],
+      ^^^^^^^^^^^
+  File "C:\Users\simplon\AppData\Local\Programs\Python\Python313\Lib\asyncio\tasks.py", line 507, in wait_for
+    return await fut
+           ^^^^^^^^^
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\google\genai\models.py", line 6519, in generate_content
+    response = await self._generate_content(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        model=model, contents=contents, config=config
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\google\genai\models.py", line 5521, in _generate_content
+    response_dict = await self._api_client.async_request(
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        'post', path, request_dict, http_options
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\google\genai\_api_client.py", line 785, in async_request
+    result = await self._async_request(http_request=http_request, stream=False)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\google\genai\_api_client.py", line 729, in _async_request
+    await errors.APIError.raise_for_async_response(response)
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\google\genai\errors.py", line 131, in raise_for_async_response
+    raise ServerError(status_code, response_json, response)
+google.genai.errors.ServerError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}
+INFO:     127.0.0.1:60050 - "POST /api/analyze HTTP/1.1" 503 Service Unavailable
+INFO:     127.0.0.1:62325 - "POST /api/analyze HTTP/1.1" 200 OK
+Échec du service d'analyse IA
+Traceback (most recent call last):
+  File "C:\Users\simplon\AppData\Local\Programs\Python\Python313\Lib\asyncio\tasks.py", line 507, in wait_for
+    return await fut
+           ^^^^^^^^^
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\google\genai\models.py", line 6519, in generate_content
+    response = await self._generate_content(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        model=model, contents=contents, config=config
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\google\genai\models.py", line 5521, in _generate_content
+    response_dict = await self._api_client.async_request(
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        'post', path, request_dict, http_options
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\google\genai\_api_client.py", line 785, in async_request
+    result = await self._async_request(http_request=http_request, stream=False)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\google\genai\_api_client.py", line 722, in _async_request
+    response = await self._async_httpx_client.request(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<5 lines>...
+    )
+    ^
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\httpx\_client.py", line 1540, in request
+    return await self.send(request, auth=auth, follow_redirects=follow_redirects)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\httpx\_client.py", line 1629, in send
+    response = await self._send_handling_auth(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<4 lines>...
+    )
+    ^
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\httpx\_client.py", line 1657, in _send_handling_auth
+    response = await self._send_handling_redirects(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+    )
+    ^
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\httpx\_client.py", line 1694, in _send_handling_redirects
+    response = await self._send_single_request(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\httpx\_client.py", line 1730, in _send_single_request
+    response = await transport.handle_async_request(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\httpx\_transports\default.py", line 394, in handle_async_request
+    resp = await self._pool.handle_async_request(req)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\httpcore\_async\connection_pool.py", line 256, in handle_async_request
+    raise exc from None
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\httpcore\_async\connection_pool.py", line 236, in handle_async_request
+    response = await connection.handle_async_request(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        pool_request.request
+        ^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\httpcore\_async\connection.py", line 103, in handle_async_request
+    return await self._connection.handle_async_request(request)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\httpcore\_async\http11.py", line 136, in handle_async_request
+    raise exc
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\httpcore\_async\http11.py", line 106, in handle_async_request
+    ) = await self._receive_response_headers(**kwargs)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\httpcore\_async\http11.py", line 177, in _receive_response_headers
+    event = await self._receive_event(timeout=timeout)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\httpcore\_async\http11.py", line 217, in _receive_event
+    data = await self._network_stream.read(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        self.READ_NUM_BYTES, timeout=timeout
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\httpcore\_backends\anyio.py", line 35, in read
+    return await self._stream.receive(max_bytes=max_bytes)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\anyio\streams\tls.py", line 268, in receive
+    data = await self._call_sslobject_method(self._ssl_object.read, max_bytes)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\anyio\streams\tls.py", line 209, in _call_sslobject_method
+    data = await self.transport_stream.receive()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\anyio\_backends\_asyncio.py", line 1431, in receive
+    await self._protocol.read_event.wait()
+  File "C:\Users\simplon\AppData\Local\Programs\Python\Python313\Lib\asyncio\locks.py", line 213, in wait
+    await fut
+asyncio.exceptions.CancelledError
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "C:\Users\simplon\Desktop\sales-advisor\main.py", line 306, in analyze_sales
+        )
+    
+    ...<4 lines>...
+            detail="Le service d'analyse est temporairement indisponible."
+    
+  File "C:\Users\simplon\Desktop\sales-advisor\ai_service.py", line 134, in analyze_sales_type
+    # Si le quota d'un modele est epuise (erreur 429), on passe au suivant
+  File "C:\Users\simplon\Desktop\sales-advisor\ai_service.py", line 116, in analyze_sales_type
+    Question de l'utilisateur: {user_prompt}
+                           ^^^^^^^^^^^^^^^^^
+    ...<9 lines>...
+      "key_factors": ["<facteur 1>", "<facteur 2>", "<facteur 3>"],
+      ^^^^^^^^^^^
+  File "C:\Users\simplon\AppData\Local\Programs\Python\Python313\Lib\asyncio\tasks.py", line 506, in wait_for
+    async with timeouts.timeout(timeout):
+               ~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "C:\Users\simplon\AppData\Local\Programs\Python\Python313\Lib\asyncio\timeouts.py", line 117, in __aexit__
+    raise TimeoutError from exc_val
+TimeoutError
+INFO:     127.0.0.1:55666 - "POST /api/analyze HTTP/1.1" 503 Service Unavailable
+Échec du service d'analyse IA
+Traceback (most recent call last):
+  File "C:\Users\simplon\Desktop\sales-advisor\main.py", line 306, in analyze_sales
+        )
+    
+    ...<4 lines>...
+            detail="Le service d'analyse est temporairement indisponible."
+    
+  File "C:\Users\simplon\Desktop\sales-advisor\ai_service.py", line 134, in analyze_sales_type
+    # Si le quota d'un modele est epuise (erreur 429), on passe au suivant
+  File "C:\Users\simplon\Desktop\sales-advisor\ai_service.py", line 116, in analyze_sales_type
+    Question de l'utilisateur: {user_prompt}
+                           ^^^^^^^^^^^^^^^^^
+    ...<9 lines>...
+      "key_factors": ["<facteur 1>", "<facteur 2>", "<facteur 3>"],
+      ^^^^^^^^^^^
+  File "C:\Users\simplon\AppData\Local\Programs\Python\Python313\Lib\asyncio\tasks.py", line 507, in wait_for
+    return await fut
+           ^^^^^^^^^
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\google\genai\models.py", line 6519, in generate_content
+    response = await self._generate_content(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        model=model, contents=contents, config=config
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\google\genai\models.py", line 5521, in _generate_content
+    response_dict = await self._api_client.async_request(
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        'post', path, request_dict, http_options
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\google\genai\_api_client.py", line 785, in async_request
+    result = await self._async_request(http_request=http_request, stream=False)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\google\genai\_api_client.py", line 729, in _async_request
+    await errors.APIError.raise_for_async_response(response)
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\google\genai\errors.py", line 131, in raise_for_async_response
+    raise ServerError(status_code, response_json, response)
+google.genai.errors.ServerError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}
+INFO:     127.0.0.1:63761 - "POST /api/analyze HTTP/1.1" 503 Service Unavailable
+INFO:     127.0.0.1:64870 - "GET / HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64870 - "GET /static/app.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64870 - "GET /api/countries/search?q=iv HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64870 - "GET /api/countries/search?q=ivo HTTP/1.1" 200 OK
+Échec du service d'analyse IA
+Traceback (most recent call last):
+  File "C:\Users\simplon\Desktop\sales-advisor\main.py", line 306, in analyze_sales
+        )
+    
+    ...<4 lines>...
+            detail="Le service d'analyse est temporairement indisponible."
+    
+  File "C:\Users\simplon\Desktop\sales-advisor\ai_service.py", line 134, in analyze_sales_type
+    # Si le quota d'un modele est epuise (erreur 429), on passe au suivant
+  File "C:\Users\simplon\Desktop\sales-advisor\ai_service.py", line 116, in analyze_sales_type
+    Question de l'utilisateur: {user_prompt}
+                           ^^^^^^^^^^^^^^^^^
+    ...<9 lines>...
+      "key_factors": ["<facteur 1>", "<facteur 2>", "<facteur 3>"],
+      ^^^^^^^^^^^
+  File "C:\Users\simplon\AppData\Local\Programs\Python\Python313\Lib\asyncio\tasks.py", line 507, in wait_for
+    return await fut
+           ^^^^^^^^^
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\google\genai\models.py", line 6519, in generate_content
+    response = await self._generate_content(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        model=model, contents=contents, config=config
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\google\genai\models.py", line 5521, in _generate_content
+    response_dict = await self._api_client.async_request(
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        'post', path, request_dict, http_options
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\google\genai\_api_client.py", line 785, in async_request
+    result = await self._async_request(http_request=http_request, stream=False)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\google\genai\_api_client.py", line 729, in _async_request
+    await errors.APIError.raise_for_async_response(response)
+  File "C:\Users\simplon\Desktop\sales-advisor\.venv\Lib\site-packages\google\genai\errors.py", line 131, in raise_for_async_response
+    raise ServerError(status_code, response_json, response)
+google.genai.errors.ServerError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}
+INFO:     127.0.0.1:61909 - "POST /api/analyze HTTP/1.1" 503 Service Unavailable

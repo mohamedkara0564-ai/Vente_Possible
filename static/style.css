@@ -1,4 +1,4 @@
-/* ============================================================
+﻿/* ============================================================
    style.css — Feuille de style principale de Sales Advisor
    Thème : Dark mode avec accents violet et vert
    ============================================================ */
@@ -58,6 +58,115 @@ h1 {
 
 .subtitle { color: var(--text-muted); margin-top: .4rem; font-size: .95rem; }
 
+/* --- Selecteur de langue --- */
+.language-selector { 
+  position: fixed;
+  top: -20px;
+  right: -20px;
+  z-index: 1000;
+}
+
+.lang-btn {
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 0.3rem;
+  background: linear-gradient(135deg, var(--accent) 0%, #8b5cf6 100%);
+  border: 3px solid rgba(255, 255, 255, 0.2);
+  color: #fff;
+  cursor: pointer;
+  font-size: 0.75rem;
+  font-weight: 700;
+  transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  box-shadow: 0 8px 32px rgba(108, 99, 255, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  position: relative;
+  overflow: hidden;
+}
+
+.lang-btn::before {
+  content: '';
+  position: absolute;
+  top: -50%;
+  left: -50%;
+  width: 200%;
+  height: 200%;
+  background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 70%);
+  animation: none;
+  transition: all 0.5s ease;
+}
+
+.lang-btn:hover {
+  transform: scale(1.1) translateY(-5px);
+  box-shadow: 0 12px 40px rgba(108, 99, 255, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  border-color: rgba(255, 255, 255, 0.4);
+}
+
+.lang-btn:hover::before {
+  animation: pulse 0.6s ease-out;
+}
+
+.lang-btn:active {
+  transform: scale(1.05);
+}
+
+.lang-btn:focus-visible {
+  outline: 3px solid var(--accent2);
+  outline-offset: 6px;
+}
+
+#langFlag {
+  font-size: 1.8rem;
+  display: block;
+  transition: transform 0.3s ease;
+}
+
+.lang-btn:hover #langFlag {
+  transform: rotate(15deg) scale(1.15);
+}
+
+#langText {
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+}
+
+@keyframes pulse {
+  0% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.8);
+    opacity: 0;
+  }
+}
+
+@media (max-width: 480px) {
+  .language-selector {
+    top: 1.2rem;
+    right: 1.2rem;
+  }
+  
+  .lang-btn {
+    width: 70px;
+    height: 70px;
+  }
+  
+  #langFlag {
+    font-size: 1.5rem;
+  }
+  
+  #langText {
+    font-size: 0.65rem;
+  }
+}
 /* --- Formulaire --- */
 form {
   background: var(--surface);
@@ -398,3 +507,7 @@ button[type="submit"]:disabled { opacity: .5; cursor: not-allowed; }
   font-size: 0.82rem;
   line-height: 1.5;
 }
+
+
+
+

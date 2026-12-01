@@ -9,19 +9,27 @@
 <body>
   <div class="container">
     <header>
-      <h1>Vente Possible</h1>
-      <p class="subtitle">Analysez la viabilité de votre type de vente selon le pays cible</p>
+      <h1 data-i18n="app_title">Vente Possible</h1>
+      <p class="subtitle" data-i18n="app_subtitle">Analysez la viabilité de votre type de vente selon le pays cible</p>
     </header>
+    
+    <div class="language-selector">
+      <button id="langToggle" class="lang-btn" title="Toggle language" aria-label="Changer la langue">
+        <span id="langFlag">🇫🇷</span>
+        <span id="langText">FR</span>
+      </button>
+    </div>
 
     <main>
       <form id="analysisForm" autocomplete="off">
         <div class="form-group">
-          <label for="countryInput">Pays cible</label>
+          <label for="countryInput" data-i18n="form_country_label">Pays cible</label>
           <div class="input-wrapper">
             <span class="input-icon">🌍</span>
             <input
               type="text"
               id="countryInput"
+              data-i18n-placeholder="form_country_placeholder"
               placeholder="Saisir ou sélectionner un pays..."
               required
             />
@@ -30,12 +38,13 @@
         </div>
 
         <div class="form-group">
-          <label for="saleTypeInput">Type de vente</label>
+          <label for="saleTypeInput" data-i18n="form_saletype_label">Type de vente</label>
           <div class="input-wrapper">
             <span class="input-icon">🛒</span>
             <input
               type="text"
               id="saleTypeInput"
+              data-i18n-placeholder="form_saletype_placeholder"
               placeholder="Ex: vente directe, e-commerce, B2B, franchise..."
               required
             />
@@ -43,7 +52,7 @@
         </div>
 
         <button type="submit" id="submitBtn">
-          <span id="btnText">Analyser</span>
+          <span id="btnText" data-i18n="form_submit_btn">Analyser</span>
           <span id="btnLoader" class="loader hidden"></span>
         </button>
       </form>
@@ -60,17 +69,17 @@
             </div>
           </div>
           <div class="country-meta">
-            <div class="meta-item"><span class="meta-label">Région</span><span id="metaRegion"></span></div>
-            <div class="meta-item"><span class="meta-label">Capitale</span><span id="metaCapital"></span></div>
-            <div class="meta-item"><span class="meta-label">Population</span><span id="metaPopulation"></span></div>
-            <div class="meta-item"><span class="meta-label">Langues</span><span id="metaLanguages"></span></div>
-            <div class="meta-item"><span class="meta-label">Monnaie</span><span id="metaCurrencies"></span></div>
+            <div class="meta-item"><span class="meta-label" data-i18n="result_region">Région</span><span id="metaRegion"></span></div>
+            <div class="meta-item"><span class="meta-label" data-i18n="result_capital">Capitale</span><span id="metaCapital"></span></div>
+            <div class="meta-item"><span class="meta-label" data-i18n="result_population">Population</span><span id="metaPopulation"></span></div>
+            <div class="meta-item"><span class="meta-label" data-i18n="result_languages">Langues</span><span id="metaLanguages"></span></div>
+            <div class="meta-item"><span class="meta-label" data-i18n="result_currencies">Monnaie</span><span id="metaCurrencies"></span></div>
           </div>
         </div>
 
         <div class="rates-card">
-          <h3>Estimation indicative — <span id="saleTypeLabel"></span></h3>
-          <p class="rates-disclaimer">
+          <h3><span data-i18n="result_estimation">Estimation indicative — </span><span id="saleTypeLabel"></span></h3>
+          <p class="rates-disclaimer" data-i18n="result_estimation_disclaimer">
             Indice généré par l'IA : ce n'est pas une probabilité statistique ni une garantie de résultat.
           </p>
           <div class="rates-row">
@@ -82,7 +91,7 @@
                 </svg>
                 <span id="successValue" class="rate-value">0%</span>
               </div>
-              <p>Taux de succès</p>
+              <p data-i18n="result_success_rate">Taux de succès</p>
             </div>
 
             <div class="rate failure-rate">
@@ -93,41 +102,42 @@
                 </svg>
                 <span id="failureValue" class="rate-value">0%</span>
               </div>
-              <p>Taux d'échec</p>
+              <p data-i18n="result_failure_rate">Taux d'échec</p>
             </div>
           </div>
           <div id="favorableBadge" class="favorable-badge"></div>
         </div>
 
         <div class="analysis-card">
-          <h3>Analyse</h3>
+          <h3 data-i18n="result_analysis">Analyse</h3>
           <p id="analysisText"></p>
         </div>
 
         <div class="lists-row">
           <div class="list-card opportunities">
-            <h3>✅ Opportunités</h3>
+            <h3>✅ <span data-i18n="result_opportunities">Opportunités</span></h3>
             <ul id="opportunitiesList"></ul>
           </div>
           <div class="list-card risks">
-            <h3>⚠️ Risques</h3>
+            <h3>⚠️ <span data-i18n="result_risks">Risques</span></h3>
             <ul id="risksList"></ul>
           </div>
         </div>
 
         <div class="list-card factors">
-          <h3>🔑 Facteurs clés</h3>
+          <h3>🔑 <span data-i18n="result_key_factors">Facteurs clés</span></h3>
           <ul id="factorsList" class="factors-list"></ul>
         </div>
 
         <div class="recommendation-card">
-          <h3>💡 Recommandation</h3>
+          <h3>💡 <span data-i18n="result_recommendation">Recommandation</span></h3>
           <p id="recommendationText"></p>
         </div>
       </section>
     </main>
   </div>
 
-  <script src="/static/app.js"></script>
+  <script src="/static/app.js?v=fix-null-2"></script>
 </body>
 </html>
+

@@ -1,59 +1,364 @@
 ﻿// ============================================================
-// app.js €” Logique frontend du microservice Sales Advisor
-// RÃ´le : Autocomplétion des pays, soumission du formulaire,
-//        affichage et animation des résultats
+// app.js — Logique frontend du microservice Sales Advisor
+// Rôle : Autocomplétion des pays, soumission du formulaire,
+//        affichage et animation des résultats, gestion multilingue
 // ============================================================
 
-// --- Références aux éléments du DOM ---
-const countryInput  = document.getElementById('countryInput');   // Champ saisie pays
-const dropdown      = document.getElementById('countryDropdown'); // Liste autocomplétion
-const saleTypeInput = document.getElementById('saleTypeInput');   // Champ type de vente
-const form          = document.getElementById('analysisForm');    // Formulaire principal
-const submitBtn     = document.getElementById('submitBtn');       // Bouton analyser
-const btnText       = document.getElementById('btnText');         // Texte du bouton
-const btnLoader     = document.getElementById('btnLoader');       // Spinner du bouton
-const errorBox      = document.getElementById('errorBox');        // Zone d'erreur
-const resultSection = document.getElementById('resultSection');   // Section résultats
-let currentAnalysisData = null;
+// ============================================================
+// DICTIONNAIRE DE TRADUCTIONS
+// ============================================================
+const translations = {
+  fr: {
+    // Header & Navigation
+    app_title: "Vente Possible",
+    app_subtitle: "Analysez la viabilité de votre type de vente selon le pays cible",
 
-// Timer pour le debounce de l'autocomplétion
+    // Form Labels & Placeholders
+    form_country_label: "Pays cible",
+    form_country_placeholder: "Saisir ou sélectionner un pays...",
+    form_saletype_label: "Type de vente",
+    form_saletype_placeholder: "Ex: vente directe, e-commerce, B2B, franchise...",
+    form_submit_btn: "Analyser",
+    form_loading_btn: "Analyse en cours...",
+
+    // Error Messages
+    error_missing_fields: "Veuillez remplir tous les champs.",
+    error_server: "Erreur serveur",
+    error_network: "Erreur réseau",
+    error_pdf_generation: "Erreur lors de la génération du PDF.",
+    error_pdf_invalid: "Le serveur n'a pas renvoyé un fichier PDF valide.",
+    error_pdf_empty: "Le fichier PDF reçu est vide.",
+
+    // Result Section - Country Info
+    result_region: "Région",
+    result_capital: "Capitale",
+    result_population: "Population",
+    result_languages: "Langues",
+    result_currencies: "Monnaie",
+
+    // Result Section - Rates & Analysis
+    result_estimation: "Estimation indicative — ",
+    result_estimation_disclaimer: "Indice généré par l'IA : ce n'est pas une probabilité statistique ni une garantie de résultat.",
+    result_success_rate: "Taux de succès",
+    result_failure_rate: "Taux d'échec",
+    result_favorable_yes: "✅ Ce type de vente est favorable dans ce pays",
+    result_favorable_no: "❌ Ce type de vente est peu favorable dans ce pays",
+
+    // Result Section - Content Headers
+    result_analysis: "Analyse",
+    result_opportunities: "Opportunités",
+    result_risks: "Risques",
+    result_key_factors: "Facteurs clés",
+    result_recommendation: "Recommandation",
+
+    // PDF Download
+    pdf_download_btn: "Télécharger le rapport",
+    pdf_preparing: "Préparation du PDF…",
+    pdf_generating: "Génération du rapport en cours…",
+    pdf_success: "Le téléchargement du rapport a démarré.",
+    pdf_failed: "Échec du téléchargement : ",
+  },
+  en: {
+    // Header & Navigation
+    app_title: "Sales Possible",
+    app_subtitle: "Analyze the viability of your sales type according to the target country",
+
+    // Form Labels & Placeholders
+    form_country_label: "Target Country",
+    form_country_placeholder: "Enter or select a country...",
+    form_saletype_label: "Sales Type",
+    form_saletype_placeholder: "Ex: direct sales, e-commerce, B2B, franchise...",
+    form_submit_btn: "Analyze",
+    form_loading_btn: "Analyzing...",
+
+    // Error Messages
+    error_missing_fields: "Please fill in all fields.",
+    error_server: "Server error",
+    error_network: "Network error",
+    error_pdf_generation: "Error generating PDF.",
+    error_pdf_invalid: "Server did not return a valid PDF file.",
+    error_pdf_empty: "Received PDF file is empty.",
+
+    // Result Section - Country Info
+    result_region: "Region",
+    result_capital: "Capital",
+    result_population: "Population",
+    result_languages: "Languages",
+    result_currencies: "Currency",
+
+    // Result Section - Rates & Analysis
+    result_estimation: "Indicative estimate — ",
+    result_estimation_disclaimer: "AI-generated index: this is not a statistical probability or a guarantee of results.",
+    result_success_rate: "Success Rate",
+    result_failure_rate: "Failure Rate",
+    result_favorable_yes: "✅ This sales type is favorable in this country",
+    result_favorable_no: "❌ This sales type is not favorable in this country",
+
+    // Result Section - Content Headers
+    result_analysis: "Analysis",
+    result_opportunities: "Opportunities",
+    result_risks: "Risks",
+    result_key_factors: "Key Factors",
+    result_recommendation: "Recommendation",
+
+    // PDF Download
+    pdf_download_btn: "Download Report",
+    pdf_preparing: "Preparing PDF…",
+    pdf_generating: "Generating report…",
+    pdf_success: "Report download started.",
+    pdf_failed: "Download failed: ",
+  }
+};
+// ============================================================
+// DICTIONNAIRE DE TRADUCTIONS DES PAYS (FR <-> EN)
+// ============================================================
+const countryTranslations = {
+  fr: {
+    'Ivory Coast': 'Côte d\'Ivoire',
+    'United States': 'États-Unis',
+    'United Kingdom': 'Royaume-Uni',
+    'France': 'France',
+    'Germany': 'Allemagne',
+    'Spain': 'Espagne',
+    'Italy': 'Italie',
+    'Portugal': 'Portugal',
+    'Netherlands': 'Pays-Bas',
+    'Belgium': 'Belgique',
+    'Austria': 'Autriche',
+    'Switzerland': 'Suisse',
+    'Sweden': 'Suède',
+    'Norway': 'Norvège',
+    'Denmark': 'Danemark',
+    'Finland': 'Finlande',
+    'Poland': 'Pologne',
+    'Czech Republic': 'République Tchèque',
+    'Hungary': 'Hongrie',
+    'Romania': 'Roumanie',
+    'Greece': 'Grèce',
+    'Turkey': 'Turquie',
+    'Russia': 'Russie',
+    'Japan': 'Japon',
+    'China': 'Chine',
+    'India': 'Inde',
+    'Brazil': 'Brésil',
+    'Mexico': 'Mexique',
+    'Canada': 'Canada',
+    'Australia': 'Australie',
+    'South Africa': 'Afrique du Sud',
+    'Egypt': 'Égypte',
+    'Nigeria': 'Nigéria',
+    'Kenya': 'Kenya',
+    'South Korea': 'Corée du Sud',
+    'Thailand': 'Thaïlande',
+    'Vietnam': 'Viêt Nam',
+    'Indonesia': 'Indonésie',
+    'Malaysia': 'Malaisie',
+    'Singapore': 'Singapour',
+    'Philippines': 'Philippines',
+    'New Zealand': 'Nouvelle-Zélande',
+    'Chile': 'Chili',
+    'Argentina': 'Argentine',
+    'Colombia': 'Colombie',
+    'Peru': 'Pérou',
+    'Venezuela': 'Venezuela',
+    'Saudi Arabia': 'Arabie Saoudite',
+    'United Arab Emirates': 'Émirats Arabes Unis',
+    'Israel': 'Israël',
+    'Lebanon': 'Liban',
+    'Pakistan': 'Pakistan',
+    'Bangladesh': 'Bangladesh',
+    'Thailand': 'Thaïlande',
+    'Hong Kong': 'Hong Kong',
+  },
+  en: {
+    'Côte d\'Ivoire': 'Ivory Coast',
+    'États-Unis': 'United States',
+    'Royaume-Uni': 'United Kingdom',
+    'Allemagne': 'Germany',
+    'Espagne': 'Spain',
+    'Italie': 'Italy',
+    'Portugal': 'Portugal',
+    'Pays-Bas': 'Netherlands',
+    'Belgique': 'Belgium',
+    'Autriche': 'Austria',
+    'Suisse': 'Switzerland',
+    'Suède': 'Sweden',
+    'Norvège': 'Norway',
+    'Danemark': 'Denmark',
+    'Finlande': 'Finland',
+    'Pologne': 'Poland',
+    'République Tchèque': 'Czech Republic',
+    'Hongrie': 'Hungary',
+    'Roumanie': 'Romania',
+    'Grèce': 'Greece',
+    'Turquie': 'Turkey',
+    'Russie': 'Russia',
+    'Japon': 'Japan',
+    'Chine': 'China',
+    'Inde': 'India',
+    'Brésil': 'Brazil',
+    'Mexique': 'Mexico',
+    'Australie': 'Australia',
+    'Afrique du Sud': 'South Africa',
+    'Égypte': 'Egypt',
+    'Nigéria': 'Nigeria',
+    'Kenya': 'Kenya',
+    'Corée du Sud': 'South Korea',
+    'Thaïlande': 'Thailand',
+    'Viêt Nam': 'Vietnam',
+    'Indonésie': 'Indonesia',
+    'Malaisie': 'Malaysia',
+    'Singapour': 'Singapore',
+    'Philippines': 'Philippines',
+    'Nouvelle-Zélande': 'New Zealand',
+    'Chili': 'Chile',
+    'Argentine': 'Argentina',
+    'Colombie': 'Colombia',
+    'Pérou': 'Peru',
+    'Venezuela': 'Venezuela',
+    'Arabie Saoudite': 'Saudi Arabia',
+    'Émirats Arabes Unis': 'United Arab Emirates',
+    'Israël': 'Israel',
+    'Liban': 'Lebanon',
+    'Pakistan': 'Pakistan',
+    'Bangladesh': 'Bangladesh',
+    'Hong Kong': 'Hong Kong',
+  }
+};
+
+function translateCountryName(name, targetLanguage) {
+  if (targetLanguage === 'fr') {
+    return countryTranslations.fr[name] || name;
+  } else if (targetLanguage === 'en') {
+    return countryTranslations.en[name] || name;
+  }
+  return name;
+}
+
+// ============================================================
+// GESTION DE LA LANGUE
+// ============================================================
+
+class LanguageManager {
+  constructor() {
+    this.currentLanguage = this.loadLanguage();
+    this.updateUI();
+  }
+
+  loadLanguage() {
+    // Charger depuis localStorage ou défaut à 'fr'
+    const saved = localStorage.getItem('salesAdvisor_language');
+    if (saved && translations[saved]) {
+      return saved;
+    }
+    return 'fr';
+  }
+
+  setLanguage(lang) {
+    if (translations[lang]) {
+      this.currentLanguage = lang;
+      localStorage.setItem('salesAdvisor_language', lang);
+      this.updateUI();
+      return true;
+    }
+    return false;
+  }
+
+  toggleLanguage() {
+    const newLang = this.currentLanguage === 'fr' ? 'en' : 'fr';
+    this.setLanguage(newLang);
+  }
+
+  t(key) {
+    return translations[this.currentLanguage][key] || translations.fr[key] || key;
+  }
+
+  updateUI() {
+    // Mettre à jour tous les éléments avec data-i18n
+    document.querySelectorAll('[data-i18n]').forEach(el => {
+      const key = el.getAttribute('data-i18n');
+      el.textContent = this.t(key);
+    });
+
+    // Mettre à jour tous les placeholders avec data-i18n-placeholder
+    document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+      const key = el.getAttribute('data-i18n-placeholder');
+      el.placeholder = this.t(key);
+    });
+
+    // Mettre à jour le bouton de langue
+    this.updateLanguageButton();
+  }
+
+  updateLanguageButton() {
+    const langFlag = document.getElementById('langFlag');
+    const langText = document.getElementById('langText');
+    
+    if (this.currentLanguage === 'fr') {
+      langFlag.textContent = '🇫🇷';
+      langText.textContent = 'FR';
+    } else {
+      langFlag.textContent = '🇬🇧';
+      langText.textContent = 'EN';
+    }
+  }
+}
+
+// Instancier le gestionnaire de langue
+const languageManager = new LanguageManager();
+
+// Bouton de changement de langue
+document.getElementById('langToggle').addEventListener('click', () => {
+  languageManager.toggleLanguage();
+});
+
+// ============================================================
+// RÉFÉRENCES AUX ÉLÉMENTS DU DOM
+// ============================================================
+const countryInput  = document.getElementById('countryInput');
+const dropdown      = document.getElementById('countryDropdown');
+const saleTypeInput = document.getElementById('saleTypeInput');
+const form          = document.getElementById('analysisForm');
+const submitBtn     = document.getElementById('submitBtn');
+const btnText       = document.getElementById('btnText');
+const btnLoader     = document.getElementById('btnLoader');
+const errorBox      = document.getElementById('errorBox');
+const resultSection = document.getElementById('resultSection');
+
+let currentAnalysisData = null;
 let debounceTimer = null;
-// Mémorise le pays sélectionné via le dropdown (vs saisie libre)
 let selectedCountry = '';
 let activeCountryIndex = -1;
 
-
 // ============================================================
-// AUTOCOMPLÃ‰TION DES PAYS
+// AUTOCOMPLÉTION DES PAYS
 // ============================================================
 
-// Ã‰coute chaque frappe dans le champ pays
 countryInput.addEventListener('input', () => {
   const q = countryInput.value.trim();
-  selectedCountry = ''; // Réinitialiser la sélection Ã  chaque nouvelle frappe
+  selectedCountry = '';
   countryInput.removeAttribute('aria-activedescendant');
 
   clearTimeout(debounceTimer);
 
-  // Ne pas appeler l'API si moins de 2 caractères
-  if (q.length < 2) { hideDropdown(); return; }
+  if (q.length < 2) {
+    hideDropdown();
+    return;
+  }
 
-  // Attendre 300ms après la dernière frappe avant d'appeler l'API (debounce)
   debounceTimer = setTimeout(() => fetchCountries(q), 300);
 });
 
-// Appel Ã  l'API backend pour récupérer les suggestions de pays
 async function fetchCountries(q) {
   try {
     const res = await fetch(`/api/countries/search?q=${encodeURIComponent(q)}`);
     const data = await res.json();
     renderDropdown(data);
   } catch {
-    hideDropdown(); // En cas d'erreur réseau, fermer le dropdown silencieusement
+    hideDropdown();
   }
 }
 
-// Affiche les suggestions dans la liste déroulante
 function renderDropdown(countries) {
   dropdown.replaceChildren();
   activeCountryIndex = -1;
@@ -69,6 +374,7 @@ function renderDropdown(countries) {
     li.setAttribute('role', 'option');
     li.setAttribute('aria-selected', 'false');
     li.dataset.countryName = country.name || '';
+    li.dataset.countryDisplayName = translateCountryName(country.name || '', languageManager.currentLanguage);
 
     const flag = document.createElement('span');
     flag.textContent = country.flag || '';
@@ -90,7 +396,6 @@ function renderDropdown(countries) {
   countryInput.setAttribute('aria-expanded', 'true');
 }
 
-// Ferme le dropdown
 function hideDropdown() {
   dropdown.classList.add('hidden');
   countryInput.setAttribute('aria-expanded', 'false');
@@ -138,178 +443,115 @@ countryInput.addEventListener('keydown', (event) => {
   }
 });
 
-// Ferme le dropdown si on clique en dehors du champ pays
 document.addEventListener('click', (e) => {
   if (!e.target.closest('.form-group')) hideDropdown();
 });
 
-// Quand le champ perd le focus : fermer le dropdown et mémoriser la valeur saisie
 countryInput.addEventListener('blur', () => {
-  setTimeout(hideDropdown, 150); // Délai pour laisser le mousedown se déclencher
+  setTimeout(hideDropdown, 150);
   if (!selectedCountry) selectedCountry = countryInput.value.trim();
 });
-
 
 // ============================================================
 // SOUMISSION DU FORMULAIRE
 // ============================================================
 
 form.addEventListener('submit', async (e) => {
-  e.preventDefault(); // EmpÃªcher le rechargement de la page
+  e.preventDefault();
   hideError();
 
-  // Récupérer les valeurs des champs
   const country  = selectedCountry || countryInput.value.trim();
   const saleType = saleTypeInput.value.trim();
+  const language = languageManager.currentLanguage; // Récupérer la langue courante
 
-  // Générer automatiquement le prompt envoyé Ã  l'IA
   const prompt = `Analyse le type de vente "${saleType}" pour le pays suivant.`;
 
-  // Validation cÃ´té client
   if (!country || !saleType) {
-    showError('Veuillez remplir tous les champs.');
+    showError(languageManager.t('error_missing_fields'));
     return;
   }
 
-  // Afficher le spinner et cacher les anciens résultats
   setLoading(true);
   resultSection.classList.add('hidden');
 
   try {
-    // Appel Ã  l'API backend
     const res = await fetch('/api/analyze', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         user_prompt: prompt,
         country_name: country,
-        sale_type: saleType
+        sale_type: saleType,
+        language: language // Envoyer le paramètre language
       })
     });
 
     const data = await res.json();
 
-    // Si le serveur retourne une erreur HTTP, afficher le message
-    if (!res.ok) throw new Error(data.detail || 'Erreur serveur');
+    if (!res.ok) throw new Error(data.detail || languageManager.t('error_server'));
 
-    // Afficher les résultats
     renderResult(data);
     currentAnalysisData = data;
 
   } catch (err) {
     showError(err.message);
   } finally {
-    setLoading(false); // Toujours retirer le spinner
+    setLoading(false);
   }
 });
 
-// Télécharge le rapport correspondant Ã  la dernière analyse affichée.
-pdfDownloadBtn?.addEventListener('click', async () => {
-  if (!currentAnalysisData) return;
-
-  pdfDownloadBtn.disabled = true;
-  pdfDownloadBtn.setAttribute('aria-busy', 'true');
-  pdfButtonLabel.textContent = 'Préparation du PDF€¦';
-  pdfStatus.textContent = 'Génération du rapport en cours€¦';
-  pdfStatus.classList.remove('error', 'success');
-
-  try {
-    const res = await fetch('/api/download-pdf', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(currentAnalysisData)
-    });
-
-    if (!res.ok) {
-      let message = 'Erreur lors de la génération du PDF.';
-      try {
-        const errData = await res.json();
-        message = errData.detail || message;
-      } catch {
-        // Conserver le message générique si le serveur n'a pas répondu en JSON.
-      }
-      throw new Error(message);
-    }
-
-    if (!res.headers.get('content-type')?.includes('application/pdf')) {
-      throw new Error('Le serveur n€™a pas renvoyé un fichier PDF valide.');
-    }
-
-    const blob = await res.blob();
-    if (!blob.size) throw new Error('Le fichier PDF reçu est vide.');
-
-    const url = window.URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    const countryName = currentAnalysisData.country.name;
-    link.href = url;
-    link.download = `analyse_${countryName.replace(/[^\w-]/g, '_')}.pdf`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => window.URL.revokeObjectURL(url), 1000);
-    pdfStatus.textContent = 'Le téléchargement du rapport a démarré.';
-    pdfStatus.classList.add('success');
-  } catch (err) {
-    pdfStatus.textContent = `Ã‰chec du téléchargement : ${err.message}`;
-    pdfStatus.classList.add('error');
-  } finally {
-    pdfDownloadBtn.disabled = false;
-    pdfDownloadBtn.removeAttribute('aria-busy');
-    pdfButtonLabel.textContent = 'Télécharger le rapport';
-  }
-});
-
-
 // ============================================================
-// AFFICHAGE DES RÃ‰SULTATS
+// AFFICHAGE DES RÉSULTATS
 // ============================================================
+
+function setText(id, value) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = value;
+}
 
 function renderResult(data) {
   const { country, sale_type, analysis } = data;
 
-  // --- Informations sur le pays ---
-  document.getElementById('countryFlag').textContent     = country.flag || 'ðŸŒ';
-  document.getElementById('countryName').textContent     = country.name;
-  document.getElementById('countryOfficial').textContent = country.official;
-  document.getElementById('metaRegion').textContent      = `${country.region} €” ${country.subregion}`;
-  document.getElementById('metaCapital').textContent     = country.capital;
-  // Formatage de la population avec séparateur de milliers français
-  document.getElementById('metaPopulation').textContent  = country.population.toLocaleString('fr-FR');
-  document.getElementById('metaLanguages').textContent   = country.languages.join(', ') || 'N/A';
-  document.getElementById('metaCurrencies').textContent  = country.currencies.join(', ') || 'N/A';
-  document.getElementById('saleTypeLabel').textContent   = sale_type;
+  const locale = languageManager.currentLanguage === 'fr' ? 'fr-FR' : 'en-US';
+  const population = typeof country.population === 'number' ? country.population : 0;
 
-  // --- Animation des cercles SVG de pourcentage ---
+  setText('countryFlag',    country.flag || '🌍');
+  setText('countryName',    country.name || '');
+  setText('countryOfficial', country.official || '');
+  setText('metaRegion',     `${country.region || ''} — ${country.subregion || ''}`);
+  setText('metaCapital',    country.capital || 'N/A');
+  setText('metaPopulation', population.toLocaleString(locale));
+  setText('metaLanguages',  (country.languages || []).join(', ') || 'N/A');
+  setText('metaCurrencies', (country.currencies || []).join(', ') || 'N/A');
+  setText('saleTypeLabel',  sale_type || '');
+
   animateCircle('successArc', analysis.success_rate);
   animateCircle('failureArc', analysis.failure_rate);
-  document.getElementById('successValue').textContent = `${analysis.success_rate}%`;
-  document.getElementById('failureValue').textContent = `${analysis.failure_rate}%`;
+  setText('successValue', `${analysis.success_rate}%`);
+  setText('failureValue', `${analysis.failure_rate}%`);
 
-  // --- Badge favorable / défavorable ---
   const badge = document.getElementById('favorableBadge');
-  if (analysis.favorable) {
-    badge.textContent = '✅ Ce type de vente est favorable dans ce pays';
-    badge.className = 'favorable-badge yes'; // Style vert
-  } else {
-    badge.textContent = '❌ Ce type de vente est peu favorable dans ce pays';
-    badge.className = 'favorable-badge no';  // Style rouge
+  if (badge) {
+    if (analysis.favorable) {
+      badge.textContent = languageManager.t('result_favorable_yes');
+      badge.className = 'favorable-badge yes';
+    } else {
+      badge.textContent = languageManager.t('result_favorable_no');
+      badge.className = 'favorable-badge no';
+    }
   }
 
-  // --- Textes de l'analyse et de la recommandation ---
-  document.getElementById('analysisText').textContent       = analysis.analysis;
-  document.getElementById('recommendationText').textContent = analysis.recommendation;
+  setText('analysisText',       analysis.analysis || '');
+  setText('recommendationText', analysis.recommendation || '');
 
-  // --- Listes dynamiques ---
   renderList('opportunitiesList', analysis.opportunities || []);
-  renderList('risksList', analysis.risks || []);
-  renderList('factorsList', analysis.key_factors || []);
+  renderList('risksList',         analysis.risks || []);
+  renderList('factorsList',       analysis.key_factors || []);
 
-  // Afficher la section et scroller jusqu'Ã  elle
   resultSection.classList.remove('hidden');
   resultSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
-// Génère les éléments <li> d'une liste Ã  partir d'un tableau de chaÃ®nes
 function renderList(id, items) {
   const ul = document.getElementById(id);
   ul.replaceChildren();
@@ -323,49 +565,38 @@ function renderList(id, items) {
 
 // ============================================================
 // ANIMATION DES CERCLES SVG
-// Principe : on manipule strokeDashoffset pour "dessiner"
-// progressivement l'arc en fonction du pourcentage
-// Circonférence = 2 Ã— Ï€ Ã— rayon = 2 Ã— Ï€ Ã— 50 ‰ˆ 314.16
 // ============================================================
 function animateCircle(arcId, percent) {
-  const circ = 2 * Math.PI * 50; // Circonférence totale du cercle (r=50)
+  const circ = 2 * Math.PI * 50;
   const arc = document.getElementById(arcId);
 
-  arc.style.strokeDasharray  = circ;  // Longueur totale du trait
-  arc.style.strokeDashoffset = circ;  // Départ Ã  0% (arc invisible)
+  arc.style.strokeDasharray  = circ;
+  arc.style.strokeDashoffset = circ;
 
-  // Double requestAnimationFrame pour forcer le navigateur Ã  appliquer
-  // l'état initial avant de lancer la transition CSS
   requestAnimationFrame(() => {
     requestAnimationFrame(() => {
-      // Réduire l'offset pour "remplir" l'arc jusqu'au pourcentage voulu
       arc.style.strokeDashoffset = circ - (circ * percent / 100);
     });
   });
 }
 
-
 // ============================================================
 // FONCTIONS UTILITAIRES
 // ============================================================
 
-// Active ou désactive l'état de chargement du bouton
 function setLoading(state) {
   submitBtn.disabled = state;
-  btnText.textContent = state ? 'Analyse en cours...' : 'Analyser';
-  btnLoader.classList.toggle('hidden', !state); // Affiche/cache le spinner
+  btnText.textContent = state ? languageManager.t('form_loading_btn') : languageManager.t('form_submit_btn');
+  btnLoader.classList.toggle('hidden', !state);
 }
 
-// Affiche un message d'erreur dans la zone dédiée
 function showError(msg) {
-  errorBox.textContent = `š ï¸ ${msg}`;
+  errorBox.textContent = `⚠️ ${msg}`;
   errorBox.classList.remove('hidden');
 }
 
-// Cache la zone d'erreur
-function hideError() { errorBox.classList.add('hidden'); }
-
-
-
+function hideError() {
+  errorBox.classList.add('hidden');
+}
 
 
