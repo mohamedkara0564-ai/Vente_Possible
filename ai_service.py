@@ -143,7 +143,7 @@ Important: success_rate + failure_rate doit etre egal a 100."""
     ]
 
     MAX_RETRIES = 2       # Nombre de tentatives par modele
-    RETRY_DELAY = 1.5     # Secondes entre deux tentatives du meme modele
+    RETRY_DELAY = 2.0     # Secondes entre deux tentatives du meme modele
 
     last_error = None
     response = None
@@ -166,6 +166,10 @@ Important: success_rate + failure_rate doit etre egal a 100."""
             except Exception as e:
                 last_error = e
                 err_str = str(e)
+                import logging
+                logging.getLogger(__name__).warning(
+                    f"Modele {model_name} tentative {attempt+1} echoue: {err_str[:120]}"
+                )
                 # Erreur fatale (cle invalide, etc.) : inutile de retenter
                 if "400" in err_str or "INVALID_ARGUMENT" in err_str or "API_KEY" in err_str:
                     raise
