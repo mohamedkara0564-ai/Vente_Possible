@@ -133,9 +133,12 @@ Important: success_rate + failure_rate doit etre egal a 100."""
     # --- Strategie de fallback sur les modeles Gemini ---
     # Si le quota d'un modele est epuise (erreur 429), on passe au suivant
     models_fallback = [
-        "gemini-2.0-flash-lite",  # Modele leger, quota free tier separe
-        "gemini-2.5-flash",       # Modele plus puissant en secours
-        "gemini-flash-latest",    # Alias vers la derniere version flash disponible
+        "gemini-2.0-flash-lite",   # Modele leger, quota free tier separe
+        "gemini-2.0-flash",        # Flash stable
+        "gemini-1.5-flash",        # Version precedente, quota independant
+        "gemini-1.5-flash-8b",     # Version allégée, très disponible
+        "gemini-2.5-flash",        # Modele plus puissant en secours
+        "gemini-flash-latest",     # Alias vers la derniere version flash disponible
     ]
 
     last_error = None
@@ -159,8 +162,17 @@ Important: success_rate + failure_rate doit etre egal a 100."""
             last_error = e
             continue  # Quota epuise ou erreur : on essaie le modele suivant
 
-    # Si tous les modeles ont echoue, on remonte la derniere erreur
+    # Si tous les modeles ont echoue, on remonte une erreur lisible
     if response is None:
+        err_str = str(last_error)
+        if "503" in err_str or "UNAVAILABLE" in err_str:
+            raise ValueError(
+                "Le service IA est temporairement surchargé. Veuillez réessayer dans quelques secondes."
+            )
+        if "429" in err_str or "RESOURCE_EXHAUSTED" in err_str:
+            raise ValueError(
+                "Quota de requêtes IA atteint. Veuillez réessayer dans une minute."
+            )
         raise last_error
 
     # Parser la reponse JSON de Gemini et la retourner comme dictionnaire Python
