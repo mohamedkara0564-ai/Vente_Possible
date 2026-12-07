@@ -61,8 +61,8 @@ h1 {
 /* --- Selecteur de langue --- */
 .language-selector { 
   position: fixed;
-  top: -20px;
-  right: -20px;
+  top: 1rem;
+  right: 1rem;
   z-index: 1000;
 }
 
