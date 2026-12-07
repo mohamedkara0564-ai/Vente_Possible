@@ -134,12 +134,13 @@ Important: success_rate + failure_rate doit etre egal a 100."""
     # Chaque modele est tente jusqu'a MAX_RETRIES fois avant de passer au suivant.
     # Un delai croissant est applique entre chaque tentative (backoff).
     models_fallback = [
-        "gemini-2.0-flash-lite",   # Modele leger, quota free tier separe
-        "gemini-2.0-flash",        # Flash stable
-        "gemini-1.5-flash-8b",     # Version allégée, très disponible
-        "gemini-1.5-flash",        # Version precedente, quota independant
-        "gemini-2.5-flash-lite",   # Lite de la derniere generation
-        "gemini-2.5-flash",        # Modele plus puissant en secours
+        "gemini-flash-lite-latest",  # Alias lite le plus recent
+        "gemini-2.5-flash-lite",     # 2.5 lite stable
+        "gemini-3.5-flash-lite",     # 3.5 lite
+        "gemini-flash-latest",       # Alias flash le plus recent
+        "gemini-2.5-flash",          # 2.5 standard
+        "gemini-3.5-flash",          # 3.5 standard
+        "gemini-3.8-flash",          # Dernier modele disponible
     ]
 
     MAX_RETRIES = 2       # Nombre de tentatives par modele
@@ -170,9 +171,9 @@ Important: success_rate + failure_rate doit etre egal a 100."""
                 logging.getLogger(__name__).warning(
                     f"Modele {model_name} tentative {attempt+1} echoue: {err_str[:120]}"
                 )
-                # Erreur fatale (cle invalide, etc.) : inutile de retenter
-                if "400" in err_str or "INVALID_ARGUMENT" in err_str or "API_KEY" in err_str:
-                    raise
+                # Erreur fatale : inutile de retenter
+                if "400" in err_str or "404" in err_str or "INVALID_ARGUMENT" in err_str or "API_KEY" in err_str or "NOT_FOUND" in err_str:
+                    break  # Passe directement au modele suivant
                 # Surcharge ou quota : on attend avant de retenter
                 if attempt < MAX_RETRIES - 1:
                     await asyncio.sleep(RETRY_DELAY * (attempt + 1))
