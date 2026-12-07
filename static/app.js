@@ -20,9 +20,9 @@ const translations = {
     form_saletype_placeholder: "Ex: vente directe, e-commerce, B2B, franchise...",
     form_submit_btn: "Analyser",
     form_loading_btn: "Analyse en cours...",
+    form_loading_slow: "Démarrage du serveur en cours… (peut prendre 1-2 min)",
 
     // Error Messages
-    error_missing_fields: "Veuillez remplir tous les champs.",
     error_server: "Erreur serveur",
     error_network: "Erreur réseau",
     error_pdf_generation: "Erreur lors de la génération du PDF.",
@@ -70,6 +70,7 @@ const translations = {
     form_saletype_placeholder: "Ex: direct sales, e-commerce, B2B, franchise...",
     form_submit_btn: "Analyze",
     form_loading_btn: "Analyzing...",
+    form_loading_slow: "Starting server… (may take 1-2 min)",
 
     // Error Messages
     error_missing_fields: "Please fill in all fields.",
@@ -476,15 +477,25 @@ form.addEventListener('submit', async (e) => {
   currentAnalysisData = null;
   if (typeof setPdfStatus === 'function') setPdfStatus('');
 
+  // Après 10s sans réponse, on avertit l'utilisateur du cold start Render
+  const slowTimer = setTimeout(() => {
+    btnText.textContent = languageManager.t('form_loading_slow');
+  }, 10000);
+
+  // Timeout global de 3 minutes
+  const controller = new AbortController();
+  const hardTimeout = setTimeout(() => controller.abort(), 180000);
+
   try {
     const res = await fetch('/api/analyze', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      signal: controller.signal,
       body: JSON.stringify({
         user_prompt: prompt,
         country_name: country,
         sale_type: saleType,
-        language: language // Envoyer le paramètre language
+        language: language
       })
     });
 
@@ -496,8 +507,14 @@ form.addEventListener('submit', async (e) => {
     currentAnalysisData = data;
 
   } catch (err) {
-    showError(err.message);
+    if (err.name === 'AbortError') {
+      showError('La requête a expiré. Le serveur met trop de temps à répondre. Réessayez.');
+    } else {
+      showError(err.message);
+    }
   } finally {
+    clearTimeout(slowTimer);
+    clearTimeout(hardTimeout);
     setLoading(false);
   }
 });
