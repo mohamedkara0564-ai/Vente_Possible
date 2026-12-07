@@ -1,9 +1,3 @@
-# ============================================================
-# pdf_service.py - Generation du rapport PDF d'une analyse
-# Bibliotheque : reportlab (polices Helvetica integrees, aucun
-#                fichier de police a deployer)
-# ============================================================
-
 import io
 import unicodedata
 from datetime import datetime
