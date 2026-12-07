@@ -131,36 +131,51 @@ Reponds UNIQUEMENT en JSON valide (sans markdown, sans backticks) avec cette str
 Important: success_rate + failure_rate doit etre egal a 100."""
 
     # --- Strategie de fallback sur les modeles Gemini ---
-    # Si le quota d'un modele est epuise (erreur 429), on passe au suivant
+    # Chaque modele est tente jusqu'a MAX_RETRIES fois avant de passer au suivant.
+    # Un delai croissant est applique entre chaque tentative (backoff).
     models_fallback = [
         "gemini-2.0-flash-lite",   # Modele leger, quota free tier separe
         "gemini-2.0-flash",        # Flash stable
-        "gemini-1.5-flash",        # Version precedente, quota independant
         "gemini-1.5-flash-8b",     # Version allégée, très disponible
+        "gemini-1.5-flash",        # Version precedente, quota independant
+        "gemini-2.5-flash-lite",   # Lite de la derniere generation
         "gemini-2.5-flash",        # Modele plus puissant en secours
-        "gemini-flash-latest",     # Alias vers la derniere version flash disponible
     ]
+
+    MAX_RETRIES = 2       # Nombre de tentatives par modele
+    RETRY_DELAY = 1.5     # Secondes entre deux tentatives du meme modele
 
     last_error = None
     response = None
 
     for model_name in models_fallback:
-        try:
-            response = await asyncio.wait_for(
-                client.aio.models.generate_content(
-                    model=model_name,
-                    contents=prompt,
-                    config=types.GenerateContentConfig(
-                        temperature=0.3,
-                        response_mime_type="application/json"
-                    )
-                ),
-                timeout=30
-            )
-            break  # Succes : on sort de la boucle de fallback
-        except Exception as e:
-            last_error = e
-            continue  # Quota epuise ou erreur : on essaie le modele suivant
+        for attempt in range(MAX_RETRIES):
+            try:
+                response = await asyncio.wait_for(
+                    client.aio.models.generate_content(
+                        model=model_name,
+                        contents=prompt,
+                        config=types.GenerateContentConfig(
+                            temperature=0.3,
+                            response_mime_type="application/json"
+                        )
+                    ),
+                    timeout=30
+                )
+                break  # Succes : on sort de la boucle de tentatives
+            except Exception as e:
+                last_error = e
+                err_str = str(e)
+                # Erreur fatale (cle invalide, etc.) : inutile de retenter
+                if "400" in err_str or "INVALID_ARGUMENT" in err_str or "API_KEY" in err_str:
+                    raise
+                # Surcharge ou quota : on attend avant de retenter
+                if attempt < MAX_RETRIES - 1:
+                    await asyncio.sleep(RETRY_DELAY * (attempt + 1))
+                continue
+
+        if response is not None:
+            break  # Succes sur ce modele : on sort de la boucle de fallback
 
     # Si tous les modeles ont echoue, on remonte une erreur lisible
     if response is None:
