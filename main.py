@@ -241,7 +241,7 @@ async def search_countries(q: str):
                 client,
                 "countriesnow_info_search",
                 f"{COUNTRIESNOW_URL}/countries/info",
-                params={"returns": "name,capital,flag,unicodeFlag"},
+                params={"returns": "name,capital,flag,unicodeFlag,iso2"},
                 timeout=5.0,
             )
             countries = payload.get("data", [])
@@ -266,6 +266,36 @@ async def search_countries(q: str):
             ]
         except Exception:
             return []
+
+# ---------------------------------------------------------------
+# Route GET /api/countries/list - Liste complete des pays
+# Chargee une fois par le navigateur, qui filtre ensuite lui-meme
+# (recherche instantanee, en francais comme en anglais)
+# ---------------------------------------------------------------
+@app.get("/api/countries/list")
+async def list_countries():
+    async with httpx.AsyncClient(follow_redirects=True) as client:
+        try:
+            payload = await fetch_json_cached(
+                client,
+                "countriesnow_info_list",
+                f"{COUNTRIESNOW_URL}/countries/info",
+                params={"returns": "name,unicodeFlag,iso2"},
+                timeout=8.0,
+            )
+        except Exception:
+            logger.exception("Echec du chargement de la liste des pays")
+            raise HTTPException(status_code=503, detail="Liste des pays indisponible.")
+
+    return [
+        {
+            "name": c["name"],
+            "iso2": c.get("iso2", ""),
+            "flag": c.get("unicodeFlag", ""),
+        }
+        for c in payload.get("data", [])
+        if c.get("name")
+    ]
 
 
 # ---------------------------------------------------------------
