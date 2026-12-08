@@ -197,13 +197,20 @@ Important: success_rate + failure_rate doit etre egal a 100."""
 
     # Parser la reponse JSON de Gemini et la retourner comme dictionnaire Python
     try:
+        # Verifier si Gemini a bloque la reponse pour des raisons de securite
+        candidate = response.candidates[0] if response.candidates else None
+        if candidate and str(getattr(candidate, 'finish_reason', '')).upper() in ('SAFETY', 'RECITATION', 'PROHIBITED_CONTENT', 'SPII'):
+            raise ValueError(
+                "Ce type de vente ne peut pas être analysé car il touche à un domaine sensible ou réglementé."
+            )
+
         if not response.text:
             raise ValueError("Reponse vide.")
 
         result = SalesAnalysis.model_validate_json(response.text)
         return result.model_dump()
-    except (ValidationError, ValueError, TypeError) as exc:
+    except (ValidationError, TypeError) as exc:
         raise ValueError(
-        "La reponse generee par l'IA ne respecte pas le format attendu."
-    ) from exc
+            "La reponse generee par l'IA ne respecte pas le format attendu."
+        ) from exc
 

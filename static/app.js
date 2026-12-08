@@ -333,28 +333,113 @@ let activeCountryIndex = -1;
 
 // ============================================================
 // AUTOCOMPLÉTION DES PAYS
+// La liste des pays est chargée une seule fois, puis filtrée dans le navigateur :
+// recherche instantanée, sans accents, en français comme en anglais.
 // ============================================================
 
-countryInput.addEventListener('input', () => {
-  const q = countryInput.value.trim();
-  selectedCountry = '';
-  countryInput.removeAttribute('aria-activedescendant');
+let allCountries = [];        // [{ name, iso2, flag }]
+let countriesLoading = null;  // promesse de chargement (évite les doubles appels)
+let countriesLoadFailed = false; // vrai si le chargement a échoué (on n'essaie plus)
+let selectedIso2 = '';
+let currentSuggestions = [];
+const regionNameFormatters = {};
 
-  clearTimeout(debounceTimer);
+// Minuscules, sans accents, apostrophes unifiées : "Côte d’Ivoire" -> "cote d'ivoire"
+function normalizeText(text) {
+  return (text || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[’‘`]/g, "'")
+    .toLowerCase()
+    .trim();
+}
+
+// Nom du pays dans la langue de l'interface (Intl.DisplayNames connaît tous les pays)
+function localizedCountryName(country, lang = languageManager.currentLanguage) {
+  const code = (country.iso2 || '').toUpperCase();
+  if (code) {
+    try {
+      regionNameFormatters[lang] = regionNameFormatters[lang] ||
+        new Intl.DisplayNames([lang], { type: 'region' });
+      const label = regionNameFormatters[lang].of(code);
+      if (label && label !== code) return label;
+    } catch { /* navigateur ancien : on retombe sur le dictionnaire */ }
+  }
+  return translateCountryName(country.name || '', lang);
+}
+
+function loadCountries() {
+  // Si déjà chargé ou en cours, ne rien faire
+  if (countriesLoading) return countriesLoading;
+  // Si le chargement a déjà échoué, on ne retente pas (évite le flood 429)
+  if (countriesLoadFailed) return Promise.resolve();
+
+  countriesLoading = fetch('/api/countries/list')
+    .then((res) => (res.ok ? res.json() : Promise.reject(new Error('list'))))
+    .then((list) => { allCountries = Array.isArray(list) ? list : []; })
+    .catch(() => {
+      countriesLoading = null;
+      countriesLoadFailed = true; // on arrête de réessayer, on utilisera /search
+    });
+  return countriesLoading;
+}
+loadCountries(); // préchargement dès l'ouverture de la page
+
+// Les noms qui commencent par la saisie passent avant ceux qui la contiennent
+function searchCountries(query) {
+  const nq = normalizeText(query);
+  const results = [];
+  for (const country of allCountries) {
+    const local = normalizeText(localizedCountryName(country));
+    const english = normalizeText(country.name);
+    let rank = -1;
+    if (local.startsWith(nq) || english.startsWith(nq)) rank = 0;
+    else if (local.includes(nq) || english.includes(nq)) rank = 1;
+    if (rank >= 0) results.push({ country, rank, local });
+  }
+  results.sort((a, b) => a.rank - b.rank || a.local.localeCompare(b.local));
+  return results.slice(0, 10).map((r) => r.country);
+}
+
+// Si l'utilisateur a tapé un nom complet sans cliquer sur la liste
+function resolveTypedCountry() {
+  const typed = normalizeText(countryInput.value);
+  if (!typed) return null;
+  return allCountries.find((c) =>
+    normalizeText(c.name) === typed || normalizeText(localizedCountryName(c)) === typed
+  ) || null;
+}
+
+function clearSelectedCountry() {
+  selectedCountry = '';
+  selectedIso2 = '';
+}
+
+countryInput.addEventListener('input', async () => {
+  const q = countryInput.value.trim();
+  clearSelectedCountry();
+  countryInput.removeAttribute('aria-activedescendant');
 
   if (q.length < 2) {
     hideDropdown();
     return;
   }
 
-  debounceTimer = setTimeout(() => fetchCountries(q), 300);
+  await loadCountries();
+  if (countryInput.value.trim() !== q) return; // la saisie a changé pendant le chargement
+
+  if (allCountries.length) {
+    renderDropdown(searchCountries(q));
+  } else {
+    fetchCountries(q); // secours : recherche côté serveur
+  }
 });
 
+// Secours si la liste complète n'a pas pu être chargée
 async function fetchCountries(q) {
   try {
     const res = await fetch(`/api/countries/search?q=${encodeURIComponent(q)}`);
-    const data = await res.json();
-    renderDropdown(data);
+    renderDropdown(await res.json());
   } catch {
     hideDropdown();
   }
@@ -363,6 +448,7 @@ async function fetchCountries(q) {
 function renderDropdown(countries) {
   dropdown.replaceChildren();
   activeCountryIndex = -1;
+  currentSuggestions = countries;
 
   if (!countries.length) {
     hideDropdown();
@@ -374,20 +460,18 @@ function renderDropdown(countries) {
     li.id = `country-option-${index}`;
     li.setAttribute('role', 'option');
     li.setAttribute('aria-selected', 'false');
-    li.dataset.countryName = country.name || '';
-    li.dataset.countryDisplayName = translateCountryName(country.name || '', languageManager.currentLanguage);
 
     const flag = document.createElement('span');
     flag.textContent = country.flag || '';
 
     const name = document.createElement('span');
-    name.textContent = country.name || '';
+    name.textContent = localizedCountryName(country);
 
     li.append(flag, name);
 
     li.addEventListener('mousedown', (event) => {
       event.preventDefault();
-      selectCountry(country.name);
+      selectCountry(country);
     });
 
     dropdown.appendChild(li);
@@ -404,9 +488,10 @@ function hideDropdown() {
   activeCountryIndex = -1;
 }
 
-function selectCountry(name) {
-  countryInput.value = name || '';
-  selectedCountry = name || '';
+function selectCountry(country) {
+  countryInput.value = localizedCountryName(country);
+  selectedCountry = country.name;        // nom anglais, utilisé par le serveur
+  selectedIso2 = country.iso2 || '';     // code précis (ex. "CI")
   hideDropdown();
 }
 
@@ -437,8 +522,7 @@ countryInput.addEventListener('keydown', (event) => {
     setActiveCountry(activeCountryIndex - 1);
   } else if (event.key === 'Enter' && activeCountryIndex >= 0) {
     event.preventDefault();
-    const activeOption = dropdown.querySelectorAll('[role="option"]')[activeCountryIndex];
-    selectCountry(activeOption.dataset.countryName);
+    selectCountry(currentSuggestions[activeCountryIndex]);
   } else if (event.key === 'Escape') {
     hideDropdown();
   }
@@ -450,7 +534,6 @@ document.addEventListener('click', (e) => {
 
 countryInput.addEventListener('blur', () => {
   setTimeout(hideDropdown, 150);
-  if (!selectedCountry) selectedCountry = countryInput.value.trim();
 });
 
 // ============================================================
@@ -461,14 +544,37 @@ form.addEventListener('submit', async (e) => {
   e.preventDefault();
   hideError();
 
-  const country  = selectedCountry || countryInput.value.trim();
-  const saleType = saleTypeInput.value.trim();
+  // Pays choisi dans la liste, sinon on essaie de reconnaître le nom tapé (FR ou EN)
+  let country = selectedCountry;
+  let countryIso2 = selectedIso2;
+  if (!country) {
+    const typedMatch = resolveTypedCountry();
+    if (typedMatch) {
+      country = typedMatch.name;
+      countryIso2 = typedMatch.iso2 || '';
+    } else {
+      country = countryInput.value.trim();
+    }
+  }  const saleType = saleTypeInput.value.trim();
   const language = languageManager.currentLanguage; // Récupérer la langue courante
 
   const prompt = `Analyse le type de vente "${saleType}" pour le pays suivant.`;
 
   if (!country || !saleType) {
     showError(languageManager.t('error_missing_fields'));
+    return;
+  }
+
+  // Vérification des sujets sensibles avant envoi
+  const BLOCKED_KEYWORDS = [
+    'arme', 'armes', 'weapon', 'weapons', 'gun', 'guns', 'munition',
+    'drogue', 'drug', 'drugs', 'narcotique', 'cocaine', 'heroine',
+    'explosif', 'explosive', 'bombe', 'bomb',
+    'trafic humain', 'human trafficking', 'prostitution',
+  ];
+  const saleTypeLower = saleType.toLowerCase();
+  if (BLOCKED_KEYWORDS.some(kw => saleTypeLower.includes(kw))) {
+    showError("Ce type de vente touche à un domaine illégal ou sensible et ne peut pas être analysé.");
     return;
   }
 
@@ -494,8 +600,9 @@ form.addEventListener('submit', async (e) => {
       body: JSON.stringify({
         user_prompt: prompt,
         country_name: country,
+        country_iso2: countryIso2 || undefined, // omis si inconnu
         sale_type: saleType,
-        language: language
+        language: language,
       })
     });
 
