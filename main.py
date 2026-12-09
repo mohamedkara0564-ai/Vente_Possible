@@ -19,10 +19,13 @@ import httpx
 from dotenv import load_dotenv
 from ai_service import analyze_sales_type
 from pdf_service import generate_sales_pdf
+import hashlib
+import hmac
 
 load_dotenv()
 
 SASPAY_API_KEY = os.getenv("SASPAY_API_KEY", "")
+SASPAY_WEBHOOK_SECRET = os.getenv("SASPAY_WEBHOOK_SECRET", "")
 # En sandbox, utiliser https://sandbox-api.saspay.me/api/v1
 SASPAY_BASE_URL = os.getenv("SASPAY_BASE_URL", "https://api.saspay.me/api/v1")
 
@@ -642,6 +645,112 @@ async def download_pdf(request: Request):
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="analyse_{safe_name}.pdf"'},
     )
+
+
+# ---------------------------------------------------------------
+# Route POST /api/webhook/saspay - Réception des événements SasPay
+# Appelé directement par SasPay quand une transaction est confirmée.
+# Couvre le cas où l'utilisateur ferme son navigateur avant la redirection.
+# ---------------------------------------------------------------
+@app.post("/api/webhook/saspay")
+async def webhook_saspay(request: Request):
+    raw_body = await request.body()
+    signature = request.headers.get("X-Webhook-Signature", "")
+    timestamp  = request.headers.get("X-Webhook-Timestamp", "")
+    event_type = request.headers.get("X-Webhook-Event", "")
+
+    # --- Vérification de la signature (si secret configuré) ---
+    if SASPAY_WEBHOOK_SECRET:
+        if not timestamp or not signature:
+            logger.warning("Webhook SasPay : headers de signature manquants")
+            return Response(status_code=400)
+
+        # Rejeter si le webhook a plus de 5 minutes
+        try:
+            if abs(time.time() - int(timestamp)) > 300:
+                logger.warning("Webhook SasPay : timestamp trop ancien (%s)", timestamp)
+                return Response(status_code=400)
+        except ValueError:
+            return Response(status_code=400)
+
+        # Recalculer la signature sur le corps brut
+        signed_payload = f"{timestamp}.".encode() + raw_body
+        expected = hmac.new(
+            SASPAY_WEBHOOK_SECRET.encode(),
+            signed_payload,
+            hashlib.sha256
+        ).hexdigest()
+
+        if not hmac.compare_digest(expected, signature):
+            logger.warning("Webhook SasPay : signature invalide")
+            return Response(status_code=401)
+
+    # --- Traitement de l'événement ---
+    # On répond 200 immédiatement, le traitement se fait en tâche de fond
+    if event_type != "transaction.success":
+        return {"received": True}
+
+    try:
+        payload = await request.json() if not raw_body else __import__('json').loads(raw_body)
+        data = payload.get("data", {})
+        metadata = data.get("metadata") or {}
+        payment_id = metadata.get("payment_id")
+
+        if not payment_id:
+            logger.info("Webhook SasPay : pas de payment_id dans metadata")
+            return {"received": True}
+
+        # Récupérer les paramètres en attente (si l'utilisateur n'est pas encore revenu)
+        params = _pop_pending(payment_id)
+        if params is None:
+            # Déjà traité via le retour URL normal : idempotent, on ignore
+            logger.info("Webhook SasPay : payment_id=%s déjà traité ou expiré", payment_id)
+            return {"received": True}
+
+        logger.info("Webhook SasPay : traitement différé pour payment_id=%s", payment_id)
+
+        # Lancer l'analyse en tâche de fond
+        async def _run_analysis():
+            try:
+                lookup = params.get("country_iso2") or params["country_name"]
+                country_info = await fetch_country_info(lookup)
+                ai_result = await analyze_sales_type(
+                    user_prompt="",
+                    country_name=country_info["name"]["common"],
+                    country_info=country_info,
+                    sale_type=params["sale_type"],
+                    language=params["language"],
+                )
+                result_id = str(uuid.uuid4())
+                _store_result(result_id, {
+                    "country": {
+                        "name":         country_info["name"]["common"],
+                        "official":     country_info["name"]["official"],
+                        "region":       country_info.get("region", "N/A"),
+                        "subregion":    country_info.get("subregion", "N/A"),
+                        "population":   country_info.get("population", 0),
+                        "capital":      country_info.get("capital", ["N/A"])[0],
+                        "flag":         country_info.get("flags", {}).get("emoji", ""),
+                        "languages":    list(country_info.get("languages", {}).values()),
+                        "currencies":   [c.get("name", "") for c in country_info.get("currencies", {}).values()],
+                        "income_level": country_info.get("income_level", "N/A"),
+                        "gdp_pc":       country_info.get("gdp_pc", "N/A"),
+                        "internet_users": country_info.get("internet_users", "N/A"),
+                    },
+                    "sale_type": params["sale_type"],
+                    "analysis":  ai_result,
+                    "language":  params["language"],
+                })
+                logger.info("Webhook SasPay : analyse stockée sous result_id=%s", result_id)
+            except Exception:
+                logger.exception("Webhook SasPay : échec de l'analyse différée pour payment_id=%s", payment_id)
+
+        asyncio.create_task(_run_analysis())
+
+    except Exception:
+        logger.exception("Webhook SasPay : erreur de traitement")
+
+    return {"received": True}
 
 
 # Point d'entree pour lancer le serveur directement avec python main.py
