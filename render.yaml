@@ -7,3 +7,7 @@ services:
     envVars:
       - key: GEMINI_API_KEY
         sync: false   # Render demandera la valeur manuellement dans le dashboard
+      - key: SASPAY_API_KEY
+        sync: false   # Clé live SasPay : à saisir manuellement dans le dashboard Render
+      - key: SASPAY_WEBHOOK_SECRET
+        sync: false   # Secret webhook SasPay : à saisir après création du webhook

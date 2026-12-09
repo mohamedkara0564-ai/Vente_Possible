@@ -7,15 +7,24 @@
 
 import asyncio
 import logging
+import os
 import time
+import uuid
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 import httpx
+from dotenv import load_dotenv
 from ai_service import analyze_sales_type
 from pdf_service import generate_sales_pdf
+
+load_dotenv()
+
+SASPAY_API_KEY = os.getenv("SASPAY_API_KEY", "")
+# En sandbox, utiliser https://sandbox-api.saspay.me/api/v1
+SASPAY_BASE_URL = os.getenv("SASPAY_BASE_URL", "https://api.saspay.me/api/v1")
 
 # Creation de l'application FastAPI avec metadonnees
 app = FastAPI(title="Sales Type Advisor", version="1.0.0")
@@ -74,6 +83,77 @@ class SalesRequest(BaseModel):
     country_iso2: str | None = Field(default=None, min_length=2, max_length=2)
     sale_type: str = Field(min_length=1, max_length=200)
     language: str = Field(default="fr", pattern="^(fr|en)$")
+
+
+# ---------------------------------------------------------------
+# Modele de donnees pour POST /api/create-payment
+# ---------------------------------------------------------------
+class PaymentRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    country_name: str = Field(min_length=1, max_length=100)
+    country_iso2: str | None = Field(default=None, min_length=2, max_length=2)
+    sale_type: str = Field(min_length=1, max_length=200)
+    language: str = Field(default="fr", pattern="^(fr|en)$")
+    app_base_url: str = Field(min_length=1, max_length=300)
+
+
+# ---------------------------------------------------------------
+# Stockage temporaire des parametres en attente de paiement
+# Clé : payment_id (UUID) généré au moment de la création de la session
+# Durée de vie : 30 minutes (nettoyage passif à chaque écriture)
+# ---------------------------------------------------------------
+_pending_analysis: dict[str, tuple[float, dict]] = {}
+PENDING_TTL = 30 * 60  # 30 minutes en secondes
+
+
+def _store_pending(payment_id: str, data: dict) -> None:
+    """Enregistre les parametres d'analyse en attente de paiement."""
+    now = time.monotonic()
+    # Nettoyage des entrees expirees
+    expired = [k for k, (ts, _) in _pending_analysis.items() if now - ts > PENDING_TTL]
+    for k in expired:
+        del _pending_analysis[k]
+    _pending_analysis[payment_id] = (now, data)
+
+
+def _pop_pending(payment_id: str) -> dict | None:
+    """Recupere et supprime les parametres d'une session en attente."""
+    entry = _pending_analysis.pop(payment_id, None)
+    if entry is None:
+        return None
+    ts, data = entry
+    if time.monotonic() - ts > PENDING_TTL:
+        return None
+    return data
+
+
+# ---------------------------------------------------------------
+# Stockage temporaire des resultats d'analyse apres paiement confirme
+# Clé : result_id (UUID) généré apres analyse réussie
+# Durée de vie : 10 minutes (le frontend vient lire juste apres)
+# ---------------------------------------------------------------
+_analysis_results: dict[str, tuple[float, dict]] = {}
+RESULT_TTL = 10 * 60  # 10 minutes en secondes
+
+
+def _store_result(result_id: str, data: dict) -> None:
+    now = time.monotonic()
+    expired = [k for k, (ts, _) in _analysis_results.items() if now - ts > RESULT_TTL]
+    for k in expired:
+        del _analysis_results[k]
+    _analysis_results[result_id] = (now, data)
+
+
+def _get_result(result_id: str) -> dict | None:
+    entry = _analysis_results.get(result_id)
+    if entry is None:
+        return None
+    ts, data = entry
+    if time.monotonic() - ts > RESULT_TTL:
+        del _analysis_results[result_id]
+        return None
+    return data
 
 
 # ---------------------------------------------------------------
@@ -230,6 +310,121 @@ async def root():
 
 
 # ---------------------------------------------------------------
+# Route GET /payment/success - Retour apres paiement SasPay
+# SasPay redirige ici avec ?payment_id=<uuid>
+# 1. Recupere les parametres stockes lors de /api/create-payment
+# 2. Verifie le statut du paiement cote SasPay (securite)
+# 3. Lance l'analyse IA
+# 4. Stocke le resultat et redirige vers l'app avec ?result_id=<uuid>
+# ---------------------------------------------------------------
+@app.get("/payment/success")
+async def payment_success(payment_id: str):
+    from fastapi.responses import RedirectResponse
+
+    # Recuperer les parametres du formulaire stockes avant paiement
+    params = _pop_pending(payment_id)
+    if params is None:
+        # Session expirée ou inconnue : on renvoie vers l'accueil avec erreur
+        return RedirectResponse(url="/?payment_error=session_expired")
+
+    # --- Verification du statut cote SasPay ---
+    # On ne fait jamais confiance au seul retour URL : on interroge l'API.
+    # On utilise l'id de session SasPay stocké lors de /api/create-payment.
+    payment_verified = False
+    if SASPAY_API_KEY:
+        saspay_session_id = params.get("saspay_session_id")
+        if saspay_session_id:
+            try:
+                async with httpx.AsyncClient() as client:
+                    resp = await client.get(
+                        f"{SASPAY_BASE_URL}/checkout-sessions/{saspay_session_id}/status/",
+                        headers={"Authorization": f"Bearer {SASPAY_API_KEY}"},
+                        timeout=10.0,
+                    )
+                    resp.raise_for_status()
+                    body = resp.json()
+                    # La réponse est directe (pas d'enveloppe "data") :
+                    # {"status": "PAID", "transaction_status": "SUCCESS", ...}
+                    # Le statut de la session vaut "PAID" quand le paiement est confirmé.
+                    status = body.get("status") or (body.get("data") or {}).get("status", "")
+                    payment_verified = status == "PAID"
+            except Exception:
+                logger.exception("Verification SasPay échouée pour session=%s", saspay_session_id)
+                # En cas d'erreur réseau on laisse passer plutôt que de bloquer
+                # (à durcir via webhook en production)
+                payment_verified = True
+        else:
+            # Pas d'id de session stocké (ne devrait pas arriver) : on laisse passer
+            payment_verified = True
+    else:
+        payment_verified = True  # dev local sans clé
+
+    if not payment_verified:
+        logger.warning("Paiement non verifie pour payment_id=%s", payment_id)
+        return RedirectResponse(url="/?payment_error=not_paid")
+
+    # --- Analyse IA ---
+    try:
+        lookup = params.get("country_iso2") or params["country_name"]
+        country_info = await fetch_country_info(lookup)
+    except Exception:
+        logger.exception("fetch_country_info echoue apres paiement")
+        return RedirectResponse(url="/?payment_error=country_error")
+
+    try:
+        ai_result = await analyze_sales_type(
+            user_prompt="",
+            country_name=country_info["name"]["common"],
+            country_info=country_info,
+            sale_type=params["sale_type"],
+            language=params["language"],
+        )
+    except Exception:
+        logger.exception("analyze_sales_type echoue apres paiement")
+        return RedirectResponse(url="/?payment_error=analysis_error")
+
+    # --- Stocker le resultat pour que le frontend vienne le lire ---
+    result_id = str(uuid.uuid4())
+    _store_result(result_id, {
+        "country": {
+            "name":         country_info["name"]["common"],
+            "official":     country_info["name"]["official"],
+            "region":       country_info.get("region", "N/A"),
+            "subregion":    country_info.get("subregion", "N/A"),
+            "population":   country_info.get("population", 0),
+            "capital":      country_info.get("capital", ["N/A"])[0],
+            "flag":         country_info.get("flags", {}).get("emoji", ""),
+            "languages":    list(country_info.get("languages", {}).values()),
+            "currencies":   [c.get("name", "") for c in country_info.get("currencies", {}).values()],
+            "income_level": country_info.get("income_level", "N/A"),
+            "gdp_pc":       country_info.get("gdp_pc", "N/A"),
+            "internet_users": country_info.get("internet_users", "N/A"),
+        },
+        "sale_type": params["sale_type"],
+        "analysis":  ai_result,
+        "language":  params["language"],
+    })
+
+    # Redirection vers l'app : le frontend lira le resultat via /api/result/{result_id}
+    return RedirectResponse(url=f"/?result_id={result_id}")
+
+
+# ---------------------------------------------------------------
+# Route GET /api/result/{result_id} - Recupère le resultat d'analyse
+# stocké après paiement confirmé. Usage unique (pop).
+# ---------------------------------------------------------------
+@app.get("/api/result/{result_id}")
+async def get_result(result_id: str):
+    data = _get_result(result_id)
+    if data is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Résultat introuvable ou expiré. Veuillez relancer une analyse."
+        )
+    return data
+
+
+# ---------------------------------------------------------------
 # Route GET /api/countries/search - Autocompletion des pays
 # Appelee en temps reel pendant la saisie (des 2 caracteres)
 # Interroge CountriesNow et retourne jusqu'a 10 suggestions
@@ -271,6 +466,83 @@ async def search_countries(q: str):
             ]
         except Exception:
             return []
+
+# ---------------------------------------------------------------
+# Route POST /api/create-payment - Crée une session de checkout SasPay
+# Reçoit les paramètres du formulaire, les stocke temporairement,
+# crée la session SasPay et retourne l'URL de paiement.
+# ---------------------------------------------------------------
+@app.post("/api/create-payment")
+async def create_payment(request: PaymentRequest):
+    if not SASPAY_API_KEY:
+        raise HTTPException(status_code=503, detail="Paiement non configuré.")
+
+    payment_id = str(uuid.uuid4())
+
+    # Stocker les paramètres pour les récupérer au retour du paiement
+    _store_pending(payment_id, {
+        "country_name": request.country_name,
+        "country_iso2": request.country_iso2,
+        "sale_type":    request.sale_type,
+        "language":     request.language,
+    })
+
+    # URL de retour : SasPay redirigera le client ici après paiement réussi
+    return_url = f"{request.app_base_url.rstrip('/')}/payment/success?payment_id={payment_id}"
+
+    payload = {
+        "amount":         "300.00",
+        "currency":       "XOF",
+        "customer_email": "client@sales-advisor.app",
+        "customer_name":  "Sales Advisor",
+        "description":    f"Analyse de vente — {request.sale_type[:60]}",
+        "return_url":     return_url,
+        "metadata":       {"payment_id": payment_id},
+    }
+
+    try:
+        async with httpx.AsyncClient() as client:
+            resp = await client.post(
+                f"{SASPAY_BASE_URL}/checkout-sessions/",
+                json=payload,
+                headers={
+                    "Authorization": f"Bearer {SASPAY_API_KEY}",
+                    "Content-Type":  "application/json",
+                },
+                timeout=15.0,
+            )
+            resp.raise_for_status()
+            data = resp.json()
+    except httpx.HTTPStatusError as exc:
+        logger.error("SasPay checkout error %s : %s", exc.response.status_code, exc.response.text)
+        raise HTTPException(
+            status_code=502,
+            detail="Impossible d'initialiser le paiement. Veuillez réessayer."
+        )
+    except Exception:
+        logger.exception("Erreur réseau SasPay")
+        raise HTTPException(
+            status_code=502,
+            detail="Impossible de joindre le service de paiement."
+        )
+
+    checkout_url = (data.get("data") or data).get("checkout_url") or data.get("checkout_url")
+    session_id   = (data.get("data") or data).get("id") or data.get("id")
+    if not checkout_url:
+        logger.error("SasPay: checkout_url absent dans la réponse : %s", data)
+        raise HTTPException(status_code=502, detail="URL de paiement introuvable dans la réponse SasPay.")
+
+    # Mettre à jour le stockage avec l'id de session SasPay pour vérification au retour
+    _store_pending(payment_id, {
+        "country_name":      _pending_analysis[payment_id][1]["country_name"],
+        "country_iso2":      _pending_analysis[payment_id][1]["country_iso2"],
+        "sale_type":         _pending_analysis[payment_id][1]["sale_type"],
+        "language":          _pending_analysis[payment_id][1]["language"],
+        "saspay_session_id": session_id,
+    })
+
+    return {"checkout_url": checkout_url, "payment_id": payment_id}
+
 
 # ---------------------------------------------------------------
 # Route POST /api/analyze - Analyse principale

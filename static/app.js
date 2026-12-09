@@ -594,21 +594,24 @@ form.addEventListener('submit', async (e) => {
     btnText.textContent = languageManager.t('form_loading_slow');
   }, 10000);
 
-  // Timeout global de 3 minutes
+  // Timeout de 20s pour la création de la session de paiement
   const controller = new AbortController();
-  const hardTimeout = setTimeout(() => controller.abort(), 180000);
+  const hardTimeout = setTimeout(() => controller.abort(), 20000);
 
   try {
-    const res = await fetch('/api/analyze', {
+    // --- Étape 1 : créer la session de checkout SasPay ---
+    const appBaseUrl = window.location.origin;
+
+    const res = await fetch('/api/create-payment', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       signal: controller.signal,
       body: JSON.stringify({
-        user_prompt: prompt,
         country_name: country,
-        country_iso2: countryIso2 || undefined, // omis si inconnu
+        country_iso2: countryIso2 || undefined,
         sale_type: saleType,
         language: language,
+        app_base_url: appBaseUrl,
       })
     });
 
@@ -616,8 +619,13 @@ form.addEventListener('submit', async (e) => {
 
     if (!res.ok) throw new Error(data.detail || languageManager.t('error_server'));
 
-    renderResult(data);
-    currentAnalysisData = data;
+    // --- Étape 2 : rediriger vers la page de paiement SasPay ---
+    // L'utilisateur paie, SasPay redirige ensuite vers /payment/success?payment_id=...
+    // puis le backend redirige vers /?result_id=... que l'étape 5 traitera.
+    clearTimeout(slowTimer);
+    clearTimeout(hardTimeout);
+    setLoading(false);
+    window.location.href = data.checkout_url;
 
   } catch (err) {
     if (err.name === 'AbortError') {
@@ -625,7 +633,6 @@ form.addEventListener('submit', async (e) => {
     } else {
       showError(err.message);
     }
-  } finally {
     clearTimeout(slowTimer);
     clearTimeout(hardTimeout);
     setLoading(false);
@@ -790,3 +797,82 @@ pdfBtn.addEventListener('click', async () => {
   }
 });
 
+
+// ============================================================
+// RETOUR APRÈS PAIEMENT SASPAY
+// Au chargement de la page, on inspecte l'URL :
+//   - ?result_id=<uuid>  → paiement confirmé, on récupère le résultat
+//   - ?payment_error=... → quelque chose a échoué, on affiche un message
+// ============================================================
+
+(async function handlePaymentReturn() {
+  const params = new URLSearchParams(window.location.search);
+  const resultId     = params.get('result_id');
+  const paymentError = params.get('payment_error');
+
+  // Rien dans l'URL : chargement normal, on ne fait rien
+  if (!resultId && !paymentError) return;
+
+  // Nettoyer l'URL sans recharger la page (évite le re-fetch au refresh)
+  history.replaceState({}, '', window.location.pathname);
+
+  if (paymentError) {
+    const messages = {
+      session_expired: languageManager.currentLanguage === 'fr'
+        ? 'Session de paiement expirée. Veuillez relancer une analyse.'
+        : 'Payment session expired. Please start a new analysis.',
+      not_paid: languageManager.currentLanguage === 'fr'
+        ? 'Paiement non confirmé. Veuillez réessayer.'
+        : 'Payment not confirmed. Please try again.',
+      country_error: languageManager.currentLanguage === 'fr'
+        ? 'Erreur lors de la récupération des données pays. Réessayez.'
+        : 'Error fetching country data. Please try again.',
+      analysis_error: languageManager.currentLanguage === 'fr'
+        ? 'Erreur lors de l\'analyse. Votre paiement a bien été pris en compte, réessayez.'
+        : 'Analysis error. Your payment was received — please try again.',
+    };
+    showError(messages[paymentError] || (languageManager.currentLanguage === 'fr'
+      ? 'Une erreur est survenue après le paiement.'
+      : 'An error occurred after payment.'));
+    return;
+  }
+
+  // --- result_id présent : récupérer et afficher le résultat ---
+  setLoading(true);
+  resultSection.classList.add('hidden');
+
+  // Afficher un message d'attente pendant la récupération
+  const slowTimer = setTimeout(() => {
+    btnText.textContent = languageManager.t('form_loading_slow');
+  }, 10000);
+
+  const controller = new AbortController();
+  const hardTimeout = setTimeout(() => controller.abort(), 180000);
+
+  try {
+    const res = await fetch(`/api/result/${encodeURIComponent(resultId)}`, {
+      signal: controller.signal,
+    });
+    const data = await res.json();
+
+    if (!res.ok) {
+      throw new Error(data.detail || languageManager.t('error_server'));
+    }
+
+    renderResult(data);
+    currentAnalysisData = data;
+
+  } catch (err) {
+    if (err.name === 'AbortError') {
+      showError(languageManager.currentLanguage === 'fr'
+        ? 'La requête a expiré. Veuillez réessayer.'
+        : 'Request timed out. Please try again.');
+    } else {
+      showError(err.message);
+    }
+  } finally {
+    clearTimeout(slowTimer);
+    clearTimeout(hardTimeout);
+    setLoading(false);
+  }
+})();
