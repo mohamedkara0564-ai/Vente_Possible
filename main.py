@@ -27,7 +27,7 @@ app.mount("/static", StaticFiles(directory="static"), name="static")
 # URLs des APIs utilisees
 COUNTRIESNOW_URL = "https://countriesnow.space/api/v0.1"
 WORLDBANK_URL    = "https://api.worldbank.org/v2"
-CACHE_TTL_SECONDS = 60 * 60
+CACHE_TTL_SECONDS = 60 * 60 * 24  # 24 h : les données pays changent très rarement
 _country_data_cache: dict[str, tuple[float, dict]] = {}
 _country_data_cache_lock = asyncio.Lock()
 
@@ -40,7 +40,7 @@ async def fetch_json_cached(
     params: dict | None = None,
     timeout: float = 8.0,
 ) -> dict | list:
-    """Recupere une reponse JSON et la garde en memoire pendant une heure."""
+    """Recupere une reponse JSON et la garde en memoire (24 h)."""
     cached = _country_data_cache.get(cache_key)
     if cached and time.monotonic() - cached[0] < CACHE_TTL_SECONDS:
         return cached[1]
@@ -51,12 +51,17 @@ async def fetch_json_cached(
         if cached and time.monotonic() - cached[0] < CACHE_TTL_SECONDS:
             return cached[1]
 
-        response = await client.get(url, params=params, timeout=timeout)
-        response.raise_for_status()
-        data = response.json()
+        try:
+            response = await client.get(url, params=params, timeout=timeout)
+            response.raise_for_status()
+            data = response.json()
+        except Exception:
+            if cached:  # donnees expirees mais valables : mieux que rien
+                logger.warning("Appel %s en echec, utilisation du cache perime", cache_key)
+                return cached[1]
+            raise
         _country_data_cache[cache_key] = (time.monotonic(), data)
         return data
-
 
 # ---------------------------------------------------------------
 # Modele de donnees attendu dans le corps de la requete POST /api/analyze
@@ -239,10 +244,10 @@ async def search_countries(q: str):
         try:
             payload = await fetch_json_cached(
                 client,
-                "countriesnow_info_search",
+                "countriesnow_info_detail",
                 f"{COUNTRIESNOW_URL}/countries/info",
-                params={"returns": "name,capital,flag,unicodeFlag,iso2"},
-                timeout=5.0,
+                params={"returns": "name,capital,currency,flag,unicodeFlag,dialCode,iso2"},
+                timeout=8.0,
             )
             countries = payload.get("data", [])
 
@@ -266,37 +271,6 @@ async def search_countries(q: str):
             ]
         except Exception:
             return []
-
-# ---------------------------------------------------------------
-# Route GET /api/countries/list - Liste complete des pays
-# Chargee une fois par le navigateur, qui filtre ensuite lui-meme
-# (recherche instantanee, en francais comme en anglais)
-# ---------------------------------------------------------------
-@app.get("/api/countries/list")
-async def list_countries():
-    async with httpx.AsyncClient(follow_redirects=True) as client:
-        try:
-            payload = await fetch_json_cached(
-                client,
-                "countriesnow_info_list",
-                f"{COUNTRIESNOW_URL}/countries/info",
-                params={"returns": "name,unicodeFlag,iso2"},
-                timeout=8.0,
-            )
-        except Exception:
-            logger.exception("Echec du chargement de la liste des pays")
-            raise HTTPException(status_code=503, detail="Liste des pays indisponible.")
-
-    return [
-        {
-            "name": c["name"],
-            "iso2": c.get("iso2", ""),
-            "flag": c.get("unicodeFlag", ""),
-        }
-        for c in payload.get("data", [])
-        if c.get("name")
-    ]
-
 
 # ---------------------------------------------------------------
 # Route POST /api/analyze - Analyse principale

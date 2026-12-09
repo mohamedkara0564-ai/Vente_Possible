@@ -333,13 +333,27 @@ let activeCountryIndex = -1;
 
 // ============================================================
 // AUTOCOMPLÉTION DES PAYS
-// La liste des pays est chargée une seule fois, puis filtrée dans le navigateur :
-// recherche instantanée, sans accents, en français comme en anglais.
+// Liste intégrée et filtrée dans le navigateur : recherche instantanée, sans accents,
+// en français comme en anglais, et aucune dépendance à une API externe.
 // ============================================================
 
-let allCountries = [];        // [{ name, iso2, flag }]
-let countriesLoading = null;  // promesse de chargement (évite les doubles appels)
-let countriesLoadFailed = false; // vrai si le chargement a échoué (on n'essaie plus)
+// Codes ISO 2 lettres des pays : la liste est intégrée, aucun appel réseau nécessaire
+const COUNTRY_CODES = (
+  'AD AE AF AG AI AL AM AO AR AS AT AU AW AX AZ BA BB BD BE BF ' +
+  'BG BH BI BJ BL BM BN BO BQ BR BS BT BW BY BZ CA CC CD CF CG ' +
+  'CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ ' +
+  'EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH ' +
+  'GI GL GM GN GP GQ GR GT GU GW GY HK HN HR HT HU ID IE IL IM ' +
+  'IN IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ ' +
+  'LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML ' +
+  'MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI ' +
+  'NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW ' +
+  'PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN ' +
+  'SO SR SS ST SV SX SY SZ TC TD TG TH TJ TK TL TM TN TO TR TT ' +
+  'TV TW TZ UA UG US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ' +
+  'ZM ZW'
+).split(' ');
+
 let selectedIso2 = '';
 let currentSuggestions = [];
 const regionNameFormatters = {};
@@ -354,36 +368,31 @@ function normalizeText(text) {
     .trim();
 }
 
-// Nom du pays dans la langue de l'interface (Intl.DisplayNames connaît tous les pays)
-function localizedCountryName(country, lang = languageManager.currentLanguage) {
-  const code = (country.iso2 || '').toUpperCase();
-  if (code) {
-    try {
-      regionNameFormatters[lang] = regionNameFormatters[lang] ||
-        new Intl.DisplayNames([lang], { type: 'region' });
-      const label = regionNameFormatters[lang].of(code);
-      if (label && label !== code) return label;
-    } catch { /* navigateur ancien : on retombe sur le dictionnaire */ }
+// Drapeau emoji calculé à partir du code (CI -> 🇨🇮)
+function flagFromIso2(code) {
+  return String.fromCodePoint(...[...code].map((c) => 0x1F1E6 + c.charCodeAt(0) - 65));
+}
+
+// Nom d'un pays dans une langue, fourni par le navigateur (Intl.DisplayNames)
+function regionName(code, lang) {
+  try {
+    regionNameFormatters[lang] = regionNameFormatters[lang] ||
+      new Intl.DisplayNames([lang], { type: 'region' });
+    const label = regionNameFormatters[lang].of(code);
+    return label && label !== code ? label : code;
+  } catch {
+    return code;
   }
-  return translateCountryName(country.name || '', lang);
 }
 
-function loadCountries() {
-  // Si déjà chargé ou en cours, ne rien faire
-  if (countriesLoading) return countriesLoading;
-  // Si le chargement a déjà échoué, on ne retente pas (évite le flood 429)
-  if (countriesLoadFailed) return Promise.resolve();
+// [{ iso2: 'CI', name: nom anglais envoyé au serveur, flag: '🇨🇮' }]
+const allCountries = (typeof Intl !== 'undefined' && typeof Intl.DisplayNames === 'function')
+  ? COUNTRY_CODES.map((iso2) => ({ iso2, name: regionName(iso2, 'en'), flag: flagFromIso2(iso2) }))
+  : [];
 
-  countriesLoading = fetch('/api/countries/list')
-    .then((res) => (res.ok ? res.json() : Promise.reject(new Error('list'))))
-    .then((list) => { allCountries = Array.isArray(list) ? list : []; })
-    .catch(() => {
-      countriesLoading = null;
-      countriesLoadFailed = true; // on arrête de réessayer, on utilisera /search
-    });
-  return countriesLoading;
+function localizedCountryName(country, lang = languageManager.currentLanguage) {
+  return country.iso2 ? regionName(country.iso2, lang) : country.name;
 }
-loadCountries(); // préchargement dès l'ouverture de la page
 
 // Les noms qui commencent par la saisie passent avant ceux qui la contiennent
 function searchCountries(query) {
@@ -415,7 +424,7 @@ function clearSelectedCountry() {
   selectedIso2 = '';
 }
 
-countryInput.addEventListener('input', async () => {
+countryInput.addEventListener('input', () => {
   const q = countryInput.value.trim();
   clearSelectedCountry();
   countryInput.removeAttribute('aria-activedescendant');
@@ -425,17 +434,14 @@ countryInput.addEventListener('input', async () => {
     return;
   }
 
-  await loadCountries();
-  if (countryInput.value.trim() !== q) return; // la saisie a changé pendant le chargement
-
   if (allCountries.length) {
     renderDropdown(searchCountries(q));
   } else {
-    fetchCountries(q); // secours : recherche côté serveur
+    fetchCountries(q); // secours : navigateur très ancien sans Intl.DisplayNames
   }
 });
 
-// Secours si la liste complète n'a pas pu être chargée
+// Secours : recherche côté serveur (ancien navigateur uniquement)
 async function fetchCountries(q) {
   try {
     const res = await fetch(`/api/countries/search?q=${encodeURIComponent(q)}`);
