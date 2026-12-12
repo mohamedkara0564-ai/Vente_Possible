@@ -819,8 +819,8 @@ pdfBtn.addEventListener('click', async () => {
   if (paymentError) {
     const messages = {
       session_expired: languageManager.currentLanguage === 'fr'
-        ? 'Session de paiement expirée. Veuillez relancer une analyse.'
-        : 'Payment session expired. Please start a new analysis.',
+        ? 'Votre paiement a été effectué mais la session a expiré. Votre analyse sera effectuée gratuitement — contactez-nous en précisant votre type de vente et le pays.'
+        : 'Your payment was received but the session expired. Your analysis will be provided for free — please contact us with your sale type and country.',
       not_paid: languageManager.currentLanguage === 'fr'
         ? 'Paiement non confirmé. Veuillez réessayer.'
         : 'Payment not confirmed. Please try again.',
@@ -828,8 +828,8 @@ pdfBtn.addEventListener('click', async () => {
         ? 'Erreur lors de la récupération des données pays. Réessayez.'
         : 'Error fetching country data. Please try again.',
       analysis_error: languageManager.currentLanguage === 'fr'
-        ? 'Erreur lors de l\'analyse. Votre paiement a bien été pris en compte, réessayez.'
-        : 'Analysis error. Your payment was received — please try again.',
+        ? 'Erreur lors de l\'analyse. Votre paiement a bien été pris en compte — réessayez ou contactez-nous.'
+        : 'Analysis error. Your payment was received — please retry or contact us.',
     };
     showError(messages[paymentError] || (languageManager.currentLanguage === 'fr'
       ? 'Une erreur est survenue après le paiement.'
