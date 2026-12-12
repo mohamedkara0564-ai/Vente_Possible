@@ -21,6 +21,7 @@ from ai_service import analyze_sales_type
 from pdf_service import generate_sales_pdf
 import hashlib
 import hmac
+import database
 
 load_dotenv()
 
@@ -32,6 +33,18 @@ SASPAY_BASE_URL = os.getenv("SASPAY_BASE_URL", "https://api.saspay.me/api/v1")
 # Creation de l'application FastAPI avec metadonnees
 app = FastAPI(title="Sales Type Advisor", version="1.0.0")
 logger = logging.getLogger(__name__)
+
+
+@app.on_event("startup")
+async def startup():
+    await database.init_db()
+    logger.info("Pool PostgreSQL initialisé.")
+
+
+@app.on_event("shutdown")
+async def shutdown():
+    await database.close_db()
+    logger.info("Pool PostgreSQL fermé.")
 
 # Montage du dossier "static" pour servir les fichiers HTML, CSS, JS
 app.mount("/static", StaticFiles(directory="static"), name="static")
@@ -99,64 +112,6 @@ class PaymentRequest(BaseModel):
     sale_type: str = Field(min_length=1, max_length=200)
     language: str = Field(default="fr", pattern="^(fr|en)$")
     app_base_url: str = Field(min_length=1, max_length=300)
-
-
-# ---------------------------------------------------------------
-# Stockage temporaire des parametres en attente de paiement
-# Clé : payment_id (UUID) généré au moment de la création de la session
-# Durée de vie : 30 minutes (nettoyage passif à chaque écriture)
-# ---------------------------------------------------------------
-_pending_analysis: dict[str, tuple[float, dict]] = {}
-PENDING_TTL = 30 * 60  # 30 minutes en secondes
-
-
-def _store_pending(payment_id: str, data: dict) -> None:
-    """Enregistre les parametres d'analyse en attente de paiement."""
-    now = time.monotonic()
-    # Nettoyage des entrees expirees
-    expired = [k for k, (ts, _) in _pending_analysis.items() if now - ts > PENDING_TTL]
-    for k in expired:
-        del _pending_analysis[k]
-    _pending_analysis[payment_id] = (now, data)
-
-
-def _pop_pending(payment_id: str) -> dict | None:
-    """Recupere et supprime les parametres d'une session en attente."""
-    entry = _pending_analysis.pop(payment_id, None)
-    if entry is None:
-        return None
-    ts, data = entry
-    if time.monotonic() - ts > PENDING_TTL:
-        return None
-    return data
-
-
-# ---------------------------------------------------------------
-# Stockage temporaire des resultats d'analyse apres paiement confirme
-# Clé : result_id (UUID) généré apres analyse réussie
-# Durée de vie : 10 minutes (le frontend vient lire juste apres)
-# ---------------------------------------------------------------
-_analysis_results: dict[str, tuple[float, dict]] = {}
-RESULT_TTL = 10 * 60  # 10 minutes en secondes
-
-
-def _store_result(result_id: str, data: dict) -> None:
-    now = time.monotonic()
-    expired = [k for k, (ts, _) in _analysis_results.items() if now - ts > RESULT_TTL]
-    for k in expired:
-        del _analysis_results[k]
-    _analysis_results[result_id] = (now, data)
-
-
-def _get_result(result_id: str) -> dict | None:
-    entry = _analysis_results.get(result_id)
-    if entry is None:
-        return None
-    ts, data = entry
-    if time.monotonic() - ts > RESULT_TTL:
-        del _analysis_results[result_id]
-        return None
-    return data
 
 
 # ---------------------------------------------------------------
@@ -313,6 +268,16 @@ async def root():
 
 
 # ---------------------------------------------------------------
+# Route GET /payment/loading - Page de chargement après paiement
+# Affichée immédiatement après redirection de SasPay.
+# Le JS de cette page poll /api/result/{result_id} jusqu'à avoir le résultat.
+# ---------------------------------------------------------------
+@app.get("/payment/loading")
+async def payment_loading():
+    return FileResponse("static/loading.html")
+
+
+# ---------------------------------------------------------------
 # Route GET /payment/success - Retour apres paiement SasPay
 # SasPay redirige ici avec ?payment_id=<uuid>
 # 1. Recupere les parametres stockes lors de /api/create-payment
@@ -325,7 +290,7 @@ async def payment_success(payment_id: str):
     from fastapi.responses import RedirectResponse
 
     # Recuperer les parametres du formulaire stockes avant paiement
-    params = _pop_pending(payment_id)
+    params = await database.pop_pending(payment_id)
     if params is None:
         # Session expirée ou inconnue : on renvoie vers l'accueil avec erreur
         return RedirectResponse(url="/?payment_error=session_expired")
@@ -366,50 +331,70 @@ async def payment_success(payment_id: str):
         logger.warning("Paiement non verifie pour payment_id=%s", payment_id)
         return RedirectResponse(url="/?payment_error=not_paid")
 
-    # --- Analyse IA ---
-    try:
-        lookup = params.get("country_iso2") or params["country_name"]
-        country_info = await fetch_country_info(lookup)
-    except Exception:
-        logger.exception("fetch_country_info echoue apres paiement")
-        return RedirectResponse(url="/?payment_error=country_error")
-
-    try:
-        ai_result = await analyze_sales_type(
-            user_prompt="",
-            country_name=country_info["name"]["common"],
-            country_info=country_info,
-            sale_type=params["sale_type"],
-            language=params["language"],
-        )
-    except Exception:
-        logger.exception("analyze_sales_type echoue apres paiement")
-        return RedirectResponse(url="/?payment_error=analysis_error")
-
-    # --- Stocker le resultat pour que le frontend vienne le lire ---
+    # Générer le result_id maintenant pour rediriger immédiatement vers la page de chargement
     result_id = str(uuid.uuid4())
-    _store_result(result_id, {
-        "country": {
-            "name":         country_info["name"]["common"],
-            "official":     country_info["name"]["official"],
-            "region":       country_info.get("region", "N/A"),
-            "subregion":    country_info.get("subregion", "N/A"),
-            "population":   country_info.get("population", 0),
-            "capital":      country_info.get("capital", ["N/A"])[0],
-            "flag":         country_info.get("flags", {}).get("emoji", ""),
-            "languages":    list(country_info.get("languages", {}).values()),
-            "currencies":   [c.get("name", "") for c in country_info.get("currencies", {}).values()],
-            "income_level": country_info.get("income_level", "N/A"),
-            "gdp_pc":       country_info.get("gdp_pc", "N/A"),
-            "internet_users": country_info.get("internet_users", "N/A"),
-        },
-        "sale_type": params["sale_type"],
-        "analysis":  ai_result,
-        "language":  params["language"],
-    })
 
-    # Redirection vers l'app : le frontend lira le resultat via /api/result/{result_id}
-    return RedirectResponse(url=f"/?result_id={result_id}")
+    # --- Lancer l'analyse en tâche de fond ---
+    # L'utilisateur est redirigé vers /payment/loading qui poll /api/result/{result_id}
+    async def _run_analysis_bg():
+        try:
+            lookup = params.get("country_iso2") or params["country_name"]
+            country_info = await fetch_country_info(lookup)
+        except Exception:
+            logger.exception("fetch_country_info echoue apres paiement (bg)")
+            await database.store_result(result_id, {"error": "country_error"})
+            return
+
+        try:
+            ai_result = await analyze_sales_type(
+                user_prompt="",
+                country_name=country_info["name"]["common"],
+                country_info=country_info,
+                sale_type=params["sale_type"],
+                language=params["language"],
+            )
+        except Exception:
+            logger.exception("analyze_sales_type echoue apres paiement (bg)")
+            await database.store_result(result_id, {"error": "analysis_error"})
+            return
+
+        await database.store_result(result_id, {
+            "country": {
+                "name":         country_info["name"]["common"],
+                "official":     country_info["name"]["official"],
+                "region":       country_info.get("region", "N/A"),
+                "subregion":    country_info.get("subregion", "N/A"),
+                "population":   country_info.get("population", 0),
+                "capital":      country_info.get("capital", ["N/A"])[0],
+                "flag":         country_info.get("flags", {}).get("emoji", ""),
+                "languages":    list(country_info.get("languages", {}).values()),
+                "currencies":   [c.get("name", "") for c in country_info.get("currencies", {}).values()],
+                "income_level": country_info.get("income_level", "N/A"),
+                "gdp_pc":       country_info.get("gdp_pc", "N/A"),
+                "internet_users": country_info.get("internet_users", "N/A"),
+            },
+            "sale_type": params["sale_type"],
+            "analysis":  ai_result,
+            "language":  params["language"],
+        })
+
+        try:
+            await database.record_analysis(
+                country=country_info["name"]["common"],
+                sale_type=params["sale_type"],
+                language=params["language"],
+                favorable=ai_result.get("favorable"),
+                success_rate=ai_result.get("success_rate"),
+            )
+        except Exception:
+            logger.warning("Impossible d'enregistrer l'analyse dans l'historique.")
+
+        logger.info("Analyse terminée et stockée sous result_id=%s", result_id)
+
+    asyncio.create_task(_run_analysis_bg())
+
+    # Rediriger immédiatement vers la page de chargement
+    return RedirectResponse(url=f"/payment/loading?result_id={result_id}")
 
 
 # ---------------------------------------------------------------
@@ -418,7 +403,7 @@ async def payment_success(payment_id: str):
 # ---------------------------------------------------------------
 @app.get("/api/result/{result_id}")
 async def get_result(result_id: str):
-    data = _get_result(result_id)
+    data = await database.get_result(result_id)
     if data is None:
         raise HTTPException(
             status_code=404,
@@ -483,7 +468,7 @@ async def create_payment(request: PaymentRequest):
     payment_id = str(uuid.uuid4())
 
     # Stocker les paramètres pour les récupérer au retour du paiement
-    _store_pending(payment_id, {
+    await database.store_pending(payment_id, {
         "country_name": request.country_name,
         "country_iso2": request.country_iso2,
         "sale_type":    request.sale_type,
@@ -536,11 +521,17 @@ async def create_payment(request: PaymentRequest):
         raise HTTPException(status_code=502, detail="URL de paiement introuvable dans la réponse SasPay.")
 
     # Mettre à jour le stockage avec l'id de session SasPay pour vérification au retour
-    _store_pending(payment_id, {
-        "country_name":      _pending_analysis[payment_id][1]["country_name"],
-        "country_iso2":      _pending_analysis[payment_id][1]["country_iso2"],
-        "sale_type":         _pending_analysis[payment_id][1]["sale_type"],
-        "language":          _pending_analysis[payment_id][1]["language"],
+    existing = await database.pop_pending(payment_id) or {
+        "country_name": request.country_name,
+        "country_iso2": request.country_iso2,
+        "sale_type":    request.sale_type,
+        "language":     request.language,
+    }
+    await database.store_pending(payment_id, {
+        "country_name":      existing["country_name"],
+        "country_iso2":      existing.get("country_iso2"),
+        "sale_type":         existing["sale_type"],
+        "language":          existing["language"],
         "saspay_session_id": session_id,
     })
 
@@ -701,7 +692,7 @@ async def webhook_saspay(request: Request):
             return {"received": True}
 
         # Récupérer les paramètres en attente (si l'utilisateur n'est pas encore revenu)
-        params = _pop_pending(payment_id)
+        params = await database.pop_pending(payment_id)
         if params is None:
             # Déjà traité via le retour URL normal : idempotent, on ignore
             logger.info("Webhook SasPay : payment_id=%s déjà traité ou expiré", payment_id)
@@ -722,7 +713,7 @@ async def webhook_saspay(request: Request):
                     language=params["language"],
                 )
                 result_id = str(uuid.uuid4())
-                _store_result(result_id, {
+                await database.store_result(result_id, {
                     "country": {
                         "name":         country_info["name"]["common"],
                         "official":     country_info["name"]["official"],
@@ -741,6 +732,17 @@ async def webhook_saspay(request: Request):
                     "analysis":  ai_result,
                     "language":  params["language"],
                 })
+                # Enregistrement anonyme dans l'historique
+                try:
+                    await database.record_analysis(
+                        country=country_info["name"]["common"],
+                        sale_type=params["sale_type"],
+                        language=params["language"],
+                        favorable=ai_result.get("favorable"),
+                        success_rate=ai_result.get("success_rate"),
+                    )
+                except Exception:
+                    logger.warning("Webhook : impossible d'enregistrer l'analyse dans l'historique.")
                 logger.info("Webhook SasPay : analyse stockée sous result_id=%s", result_id)
             except Exception:
                 logger.exception("Webhook SasPay : échec de l'analyse différée pour payment_id=%s", payment_id)

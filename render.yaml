@@ -11,3 +11,5 @@ services:
         sync: false   # Clé live SasPay : à saisir manuellement dans le dashboard Render
       - key: SASPAY_WEBHOOK_SECRET
         sync: false   # Secret webhook SasPay : à saisir après création du webhook
+      - key: DATABASE_URL
+        sync: false   # URL PostgreSQL Neon : à saisir manuellement dans le dashboard Render

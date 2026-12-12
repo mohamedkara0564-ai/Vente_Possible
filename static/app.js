@@ -837,17 +837,28 @@ pdfBtn.addEventListener('click', async () => {
     return;
   }
 
-  // --- result_id présent : récupérer et afficher le résultat ---
+  // --- result_id présent : vérifier d'abord sessionStorage (mis par loading.html) ---
   setLoading(true);
   resultSection.classList.add('hidden');
 
-  // Afficher un message d'attente pendant la récupération
-  const slowTimer = setTimeout(() => {
-    btnText.textContent = languageManager.t('form_loading_slow');
-  }, 10000);
+  const cached = sessionStorage.getItem('pendingResult');
+  if (cached) {
+    // Résultat déjà chargé par la page de chargement : affichage immédiat
+    sessionStorage.removeItem('pendingResult');
+    try {
+      const data = JSON.parse(cached);
+      renderResult(data);
+      currentAnalysisData = data;
+    } catch {
+      showError(languageManager.t('error_server'));
+    }
+    setLoading(false);
+    return;
+  }
 
+  // Fallback : appel réseau si sessionStorage vide (ex: retour direct sur l'URL)
   const controller = new AbortController();
-  const hardTimeout = setTimeout(() => controller.abort(), 180000);
+  const hardTimeout = setTimeout(() => controller.abort(), 30000);
 
   try {
     const res = await fetch(`/api/result/${encodeURIComponent(resultId)}`, {
@@ -871,7 +882,6 @@ pdfBtn.addEventListener('click', async () => {
       showError(err.message);
     }
   } finally {
-    clearTimeout(slowTimer);
     clearTimeout(hardTimeout);
     setLoading(false);
   }
