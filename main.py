@@ -27,8 +27,8 @@ load_dotenv()
 
 SASPAY_API_KEY = os.getenv("SASPAY_API_KEY", "")
 SASPAY_WEBHOOK_SECRET = os.getenv("SASPAY_WEBHOOK_SECRET", "")
-# En sandbox, utiliser https://sandbox-api.saspay.me/api/v1
 SASPAY_BASE_URL = os.getenv("SASPAY_BASE_URL", "https://api.saspay.me/api/v1")
+SASPAY_AMOUNT = f"{float(os.getenv('SASPAY_AMOUNT', '300')):.2f}"
 
 # Creation de l'application FastAPI avec metadonnees
 app = FastAPI(title="Sales Type Advisor", version="1.0.0")
@@ -479,7 +479,7 @@ async def create_payment(request: PaymentRequest):
     return_url = f"{request.app_base_url.rstrip('/')}/payment/success?payment_id={payment_id}"
 
     payload = {
-        "amount":         "300.00",
+        "amount":         SASPAY_AMOUNT,
         "currency":       "XOF",
         "customer_email": "client@sales-advisor.app",
         "customer_name":  "Sales Advisor",
