@@ -172,7 +172,8 @@ async def fetch_country_info(country_id: str) -> dict:
 
         wb_country = next(
             (c for c in wb_countries if (c.get("id", "").lower() == wb_id.lower() or
-                                        c.get("name", "").lower() == official_name.lower())),
+                                        c.get("name", "").lower() == official_name.lower() or
+                                        c.get("iso2Code", "").lower() == (iso2 or "").lower())),
             {}
         )
 
@@ -362,6 +363,7 @@ async def payment_success(payment_id: str):
             "country": {
                 "name":         country_info["name"]["common"],
                 "official":     country_info["name"]["official"],
+                "iso2":         country_info.get("iso2", ""),
                 "region":       country_info.get("region", "N/A"),
                 "subregion":    country_info.get("subregion", "N/A"),
                 "population":   country_info.get("population", 0),
@@ -587,6 +589,7 @@ async def analyze_sales(request: SalesRequest):
         "country": {
             "name":       country_info["name"]["common"],
             "official":   country_info["name"]["official"],
+            "iso2":       country_info.get("iso2", ""),
             "region":     country_info.get("region", "N/A"),
             "subregion":  country_info.get("subregion", "N/A"),
             "population": country_info.get("population", 0),
@@ -717,6 +720,7 @@ async def webhook_saspay(request: Request):
                     "country": {
                         "name":         country_info["name"]["common"],
                         "official":     country_info["name"]["official"],
+                        "iso2":         country_info.get("iso2", ""),
                         "region":       country_info.get("region", "N/A"),
                         "subregion":    country_info.get("subregion", "N/A"),
                         "population":   country_info.get("population", 0),

@@ -655,8 +655,21 @@ function renderResult(data) {
   const population = typeof country.population === 'number' ? country.population : 0;
 
   setText('countryFlag',    country.flag || '🌍');
-  setText('countryName',    country.name || '');
-  setText('countryOfficial', country.official || '');
+
+  // Afficher le nom du pays dans la langue courante via iso2 (Intl.DisplayNames)
+  const lang = languageManager.currentLanguage;
+  let displayName = country.name || '';
+  if (country.iso2) {
+    try {
+      displayName = regionName(country.iso2, lang) || translateCountryName(country.name, lang) || country.name;
+    } catch {
+      displayName = translateCountryName(country.name, lang) || country.name;
+    }
+  } else if (lang === 'fr') {
+    displayName = translateCountryName(country.name, 'fr') || country.name;
+  }
+  setText('countryName',    displayName);
+  setText('countryOfficial', displayName);
   setText('metaRegion',     `${country.region || ''} — ${country.subregion || ''}`);
   setText('metaCapital',    country.capital || 'N/A');
   setText('metaPopulation', population.toLocaleString(locale));
