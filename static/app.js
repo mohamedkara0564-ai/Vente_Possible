@@ -670,11 +670,65 @@ function renderResult(data) {
   }
   setText('countryName',    displayName);
   setText('countryOfficial', displayName);
-  setText('metaRegion',     `${country.region || ''} — ${country.subregion || ''}`);
+  setText('metaRegion', country.subregion && country.subregion !== country.region
+    ? `${country.region || ''} — ${country.subregion}`
+    : country.region || 'N/A');
   setText('metaCapital',    country.capital || 'N/A');
   setText('metaPopulation', population.toLocaleString(locale));
-  setText('metaLanguages',  (country.languages || []).join(', ') || 'N/A');
-  setText('metaCurrencies', (country.currencies || []).join(', ') || 'N/A');
+
+  // Langues : dérivées du code ISO2 du pays via une table statique + Intl.DisplayNames
+  const COUNTRY_LANGS = {
+    MA:'ar,fr,ber', CI:'fr', SN:'fr,wo', ML:'fr,bm', BF:'fr', GN:'fr',
+    TG:'fr', BJ:'fr', NE:'fr', CM:'fr,en', CD:'fr', CG:'fr', GA:'fr',
+    MG:'fr,mg', MU:'fr,en', DJ:'fr,ar', KM:'ar,fr', RW:'rw,fr,en',
+    BI:'fr,rn', TN:'ar,fr', DZ:'ar,fr', LY:'ar', EG:'ar', SD:'ar',
+    MR:'ar,fr', SO:'so,ar', ET:'am', ER:'ti,ar', KE:'sw,en', TZ:'sw,en',
+    UG:'en,sw', ZA:'zu,xh,af,en', NG:'en,ha,yo,ig', GH:'en', SL:'en',
+    LR:'en', GM:'en', CV:'pt', ST:'pt', GW:'pt', AO:'pt', MZ:'pt',
+    ZW:'en,sn,nd', ZM:'en', MW:'en,ny', LS:'en,st', BW:'en,tn',
+    SZ:'en,ss', NA:'en,af', PH:'en,fil', ID:'id', MY:'ms', VN:'vi',
+    TH:'th', KH:'km', MM:'my', LA:'lo', SG:'en,ms,zh,ta',
+    CN:'zh', JP:'ja', KR:'ko', MN:'mn', IN:'hi,en', PK:'ur,en',
+    BD:'bn', LK:'si,ta', NP:'ne', BT:'dz', AF:'ps,fa',
+    IR:'fa', IQ:'ar,ku', SY:'ar', LB:'ar,fr', JO:'ar', SA:'ar',
+    YE:'ar', OM:'ar', AE:'ar', KW:'ar', BH:'ar', QA:'ar',
+    TR:'tr', GE:'ka', AM:'hy', AZ:'az', KZ:'kk,ru', UZ:'uz',
+    TM:'tk', KG:'ky', TJ:'tg', RU:'ru', UA:'uk', PL:'pl',
+    CZ:'cs', SK:'sk', HU:'hu', RO:'ro', BG:'bg', RS:'sr',
+    HR:'hr', BA:'bs,sr,hr', SI:'sl', ME:'sr', MK:'mk',
+    AL:'sq', GR:'el', DE:'de', AT:'de', CH:'de,fr,it',
+    FR:'fr', BE:'nl,fr,de', LU:'lb,fr,de', NL:'nl',
+    GB:'en', IE:'en,ga', ES:'es', PT:'pt', IT:'it', MT:'mt,en',
+    SE:'sv', NO:'no', DK:'da', FI:'fi,sv', IS:'is', EE:'et',
+    LV:'lv', LT:'lt', BY:'be,ru', MD:'ro', US:'en', CA:'en,fr',
+    MX:'es', GT:'es', BZ:'en', HN:'es', SV:'es', NI:'es',
+    CR:'es', PA:'es', CU:'es', JM:'en', HT:'fr,ht', DO:'es',
+    CO:'es', VE:'es', EC:'es', PE:'es', BO:'es', CL:'es',
+    AR:'es', UY:'es', PY:'es,gn', BR:'pt', GY:'en', SR:'nl',
+    AU:'en', NZ:'en', FJ:'en,fj', PG:'en,tpi', TO:'en,to',
+    WS:'sm,en', KI:'en', NR:'en,na', TV:'en', VU:'bi,en,fr',
+  };
+  const langCodes = (COUNTRY_LANGS[country.iso2] || '').split(',').filter(Boolean);
+  const langDisplay = langCodes.length
+    ? langCodes.map(l => {
+        try { return new Intl.DisplayNames([languageManager.currentLanguage], { type: 'language' }).of(l) || l; }
+        catch { return l; }
+      }).join(', ')
+    : (country.languages && country.languages.length
+        ? country.languages.map(l => {
+            try { return new Intl.DisplayNames([languageManager.currentLanguage], { type: 'language' }).of(l) || l; }
+            catch { return l; }
+          }).join(', ')
+        : 'N/A');
+  setText('metaLanguages', langDisplay);
+  // Monnaie : traduire le code ISO 4217 (MAD → "Dirham marocain" en FR)
+  const currencyDisplay = (country.currencies || []).map(code => {
+    try {
+      const dn = new Intl.DisplayNames([languageManager.currentLanguage], { type: 'currency' });
+      return dn.of(code) || code;
+    } catch { return code; }
+  }).join(', ') || 'N/A';
+  setText('metaCurrencies', currencyDisplay);
   setText('saleTypeLabel',  sale_type || '');
 
   animateCircle('successArc', analysis.success_rate);

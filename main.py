@@ -235,6 +235,10 @@ async def fetch_country_info(country_id: str) -> dict:
         except Exception:
             pass
 
+        # --- Etape 4 : Nom complet de la monnaie via Intl côté frontend ---
+        # Les langues sont dérivées côté frontend via Intl.DisplayNames (iso2)
+        # On transmet le code monnaie brut, le frontend l'affichera proprement.
+
         return {
             "name": {"common": official_name, "official": official_name},
             "region": wb_country.get("region", {}).get("value", "N/A") if wb_country else "N/A",
@@ -369,8 +373,8 @@ async def payment_success(payment_id: str):
                 "population":   country_info.get("population", 0),
                 "capital":      country_info.get("capital", ["N/A"])[0],
                 "flag":         country_info.get("flags", {}).get("emoji", ""),
-                "languages":    list(country_info.get("languages", {}).values()),
-                "currencies":   [c.get("name", "") for c in country_info.get("currencies", {}).values()],
+                "languages":    list(country_info.get("languages", {}).keys()),
+                "currencies":   [c for c in country_info.get("currencies", {}).keys()],
                 "income_level": country_info.get("income_level", "N/A"),
                 "gdp_pc":       country_info.get("gdp_pc", "N/A"),
                 "internet_users": country_info.get("internet_users", "N/A"),
@@ -595,11 +599,8 @@ async def analyze_sales(request: SalesRequest):
             "population": country_info.get("population", 0),
             "capital":    country_info.get("capital", ["N/A"])[0],
             "flag":       country_info.get("flags", {}).get("emoji", ""),
-            "languages":  list(country_info.get("languages", {}).values()),
-            "currencies": [
-                c.get("name", "")
-                for c in country_info.get("currencies", {}).values()
-            ],
+            "languages":  list(country_info.get("languages", {}).keys()),
+            "currencies": list(country_info.get("currencies", {}).keys()),
             "income_level": country_info.get("income_level", "N/A"),
             "gdp_pc": country_info.get("gdp_pc", "N/A"),
             "internet_users": country_info.get("internet_users", "N/A")
@@ -726,8 +727,8 @@ async def webhook_saspay(request: Request):
                         "population":   country_info.get("population", 0),
                         "capital":      country_info.get("capital", ["N/A"])[0],
                         "flag":         country_info.get("flags", {}).get("emoji", ""),
-                        "languages":    list(country_info.get("languages", {}).values()),
-                        "currencies":   [c.get("name", "") for c in country_info.get("currencies", {}).values()],
+                        "languages":    list(country_info.get("languages", {}).keys()),
+                        "currencies":   [c for c in country_info.get("currencies", {}).keys()],
                         "income_level": country_info.get("income_level", "N/A"),
                         "gdp_pc":       country_info.get("gdp_pc", "N/A"),
                         "internet_users": country_info.get("internet_users", "N/A"),
